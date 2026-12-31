@@ -12,7 +12,10 @@ const archive = resolve(input);
 const cwd = mkdtempSync(resolve(tmpdir(), 'clikit-'));
 try {
   const files = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n');
+  const artwork = ['package/clikit-dark.png', 'package/clikit-light.png'];
+  for (const path of artwork) assert.ok(files.includes(path), `missing ${path}`);
   for (const file of files) {
+    if (artwork.includes(file)) continue;
     assert.match(file, /^package\/(dist\/|package\.json$|README\.md$|SECURITY\.md$|LICENSE$)/);
     assert.doesNotMatch(file, /\.spec\./);
   }

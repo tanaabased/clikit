@@ -4,14 +4,21 @@ model-template-partials: [readme-standard.md.mtpl.txt]
 model-template-instructions: https://github.com/tanaabased/canon/blob/main/skills/render-model-template/SKILL.md#workflow
 -->
 
-<h1 align="center">CLI Kit</h1>
+<h1 align="center"><code>clikit</code></h1>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./clikit-dark.png" />
+    <img src="./clikit-light.png" alt="clikit" width="180" />
+  </picture>
+</p>
 
 <p align="center">
   Change a flag’s default once. Get the same value in your command, terminal help and Markdown manual.
 </p>
 
 <p align="center">
-  <a href="https://github.com/tanaabased/clikit/tree/main"><img src="https://img.shields.io/badge/DEV-main-blue" alt="CLI Kit development branch" /></a>
+  <a href="https://github.com/tanaabased/clikit/tree/main"><img src="https://img.shields.io/badge/DEV-main-blue" alt="clikit development branch" /></a>
 </p>
 
 > [!IMPORTANT]
@@ -19,7 +26,7 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 ## Overview
 
-CLI Kit currently supports single-command CLIs. Choose a starter based on where the command needs to run.
+clikit currently supports single-command CLIs. Choose a starter based on where the command needs to run.
 
 - **Multiple operating systems** — write one TypeScript command in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port.ts) or [count items and return JSON](examples/items.ts).
 - **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
