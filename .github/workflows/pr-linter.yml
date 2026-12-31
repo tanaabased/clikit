@@ -26,4 +26,4 @@ jobs:
         run: |
           bun run typecheck
           bun run lint
-          shellcheck starters/items.sh
+          shellcheck starters/items.sh examples/merge/merge.sh

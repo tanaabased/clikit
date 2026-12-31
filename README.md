@@ -26,12 +26,21 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 ## Overview
 
-clikit currently supports single-command CLIs. Choose a starter based on where the command needs to run.
+Use clikit to build a single-command CLI. Choose a starter based on where the command needs to run.
 
-- **Multiple operating systems** — write one TypeScript command in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port.ts) or [count items and return JSON](examples/items.ts).
+- **Multiple operating systems** — write one TypeScript command in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port-command.ts) or [count items and return JSON](examples/items.ts).
 - **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
 
 Multi-command support is planned for Bun.
+
+## Documentation
+
+- [Quickstart](#quickstart)
+- [Write a command](docs/authoring.md)
+- [API reference](docs/api.md)
+- [Merge in Bun, Bash and PowerShell](examples/merge/README.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security](#security)
 
 ## Quickstart
 
@@ -52,30 +61,37 @@ bun examples/port.ts --help
 
 ## Usage
 
-Save this as `greet.ts` in the checkout root and run `bun greet.ts --name Leia` to print `hello Leia`. Add `--json` to get `{"name":"Leia"}`.
+Save this as `greet.ts` in the checkout root. Run `bun greet.ts --name Leia` to print `hello Leia`. Add `--json` for `{"name":"Leia"}`.
 
 ```ts
-import { run } from './index.js';
+import { defineCommand, run } from '@tanaab/clikit';
 
-await run(
-  {
-    name: 'bun greet.ts',
-    description: 'greet someone by name.',
-    options: {
-      name: { type: 'string', description: 'choose a name', env: 'NAME', default: 'world' },
-    },
-    json: true,
+const command = defineCommand({
+  description: 'greet someone by name.',
+  options: {
+    name: { type: 'string', description: 'choose a name', env: true, default: 'world' },
   },
-  ({ name }) => ({ name }),
-  ({ name }) => 'hello ' + name,
-);
+  json: true,
+  run({ options, debug }) {
+    debug('preparing greeting');
+    return { name: options.name };
+  },
+  format: ({ name }) => 'hello ' + name,
+});
+
+process.exitCode = await run({ name: 'greet', command });
 ```
 
-To generate a reference without running the handler, pass the same definition to `renderMarkdown`.
+`greet` runs the root command directly. `--name` wins over `GREET_NAME`, which wins over `world`. `--debug` sends diagnostics to stderr.
+
+Try [Merge](examples/merge/README.md) to see how the [launcher](examples/merge/merge.ts) and the [command definition](examples/merge/cli.ts) work together. The same definition generates a Markdown manual without reading the input files.
 
 ```sh
-# should print the port manual as Markdown
-bun -e 'import { renderMarkdown } from "./docs.ts"; import { port } from "./examples/port.ts"; process.stdout.write(renderMarkdown(port))'
+# should keep the base service name and take the local port
+bun examples/merge/merge.ts examples/merge/base.json examples/merge/local.json
+
+# should generate the Merge manual without running the handler
+bun -e 'import { renderMarkdown } from "@tanaab/clikit/docs"; import { cli } from "./examples/merge/cli.ts"; process.stdout.write(renderMarkdown(cli))'
 ```
 
 <!-- /model-template-partial -->

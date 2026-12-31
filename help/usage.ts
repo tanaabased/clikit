@@ -1,0 +1,77 @@
+import type { Definition } from '../command.js';
+import { describe, minimum, type Field } from '../input/definition.js';
+import { indent, markdownBlock, palette, renderBlock, type Display } from './terminal.js';
+
+function repeat(field: Field, named: boolean) {
+  const min = minimum(field.option);
+  const item = named ? field.flag : field.metavar;
+  const list =
+    min > 3 ? item + '... (min ' + min + ')' : Array(Math.max(min, 1)).fill(item).join(' ') + '...';
+  return min ? list : '[' + list + ']';
+}
+
+function builtins(cli: Definition) {
+  const flags = [];
+  if (cli.command.auto) flags.push('--auto');
+  if (cli.debug !== false) flags.push('--debug');
+  flags.push('-h', '--help');
+  if (cli.command.json) flags.push('--json');
+  return [...flags, '--version'];
+}
+
+function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
+  const { options } = describe(cli);
+  const { bold, dim } = palette(display);
+  const name = bold(cli.name);
+  const input = options.find((o) => o.position);
+  const common = builtins(cli);
+  const forms = cli.command.forms;
+  const compact = dim('[options]');
+  const expand = (fields: Field[]) =>
+    [...fields.map((o) => o.flag), ...common].map((flag) => '  ' + dim('[' + flag + ']'));
+  if (forms) {
+    return (view === 'quick' ? forms.slice(0, 1) : forms)
+      .map((form) => {
+        const required = form.required.map((key) => options.find((o) => o.name === key)!.flag);
+        if (view === 'quick') return [name, compact, ...required].join(' ');
+        return [
+          dim('# should ' + form.outcome),
+          [name, ...required].join(' '),
+          ...expand(options.filter((o) => form.optional.includes(o.name))),
+        ].join('\n');
+      })
+      .join('\n\n');
+  }
+  const required = options
+    .filter((o) => !o.position && minimum(o.option) > 0)
+    .map((o) => repeat(o, true));
+  const paths = [input ? repeat(input, false) : '', ...required].filter(Boolean).join(' ');
+  if (view === 'quick') return [name, compact, paths].filter(Boolean).join(' ');
+  const preferred = [name, paths].filter(Boolean).join(' ');
+  const lines =
+    input && input.position !== 'only'
+      ? [preferred + ' ' + compact, [name, repeat(input, true), ...required, compact].join(' '), '']
+      : [];
+  return [
+    ...lines,
+    preferred,
+    ...expand(options.filter((o) => !o.position && !minimum(o.option))),
+  ].join('\n');
+}
+
+export function renderUsage(
+  cli: Definition,
+  view: 'quick' | 'full' = 'quick',
+  display: Display = {},
+) {
+  display = { ...display, theme: display.theme ?? cli.theme };
+  const override = cli.command.usage?.[view];
+  const text = override === undefined ? usage(cli, view, display) : renderBlock(override, display);
+  return palette(display).action('USAGE:') + (view === 'full' ? '\n\n' : '\n') + indent(text);
+}
+
+export function manualUsage(cli: Definition) {
+  return cli.command.usage?.full === undefined
+    ? markdownBlock({ literal: usage(cli, 'full') })
+    : markdownBlock(cli.command.usage.full);
+}

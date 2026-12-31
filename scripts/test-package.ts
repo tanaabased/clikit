@@ -28,15 +28,25 @@ try {
   assert.equal(manifest.name, '@tanaab/clikit');
   assert.equal(manifest.version, version);
   const program = `
-    import { run } from '@tanaab/clikit';
+    import { defineCommand, renderHelp, run } from '@tanaab/clikit';
     import { renderMarkdown } from '@tanaab/clikit/docs';
-    const command = {
-      name:'check', description:'check the selected port', json:true,
-      options:{port:{type:'number',default:8080,description:'select a port'}}
-    } as const;
-    if (!renderMarkdown(command).includes('8080')) throw new Error('missing port default');
-    await run(command, ({port})=>port+1, String, ['--port','9000','--json']);
+    const command = defineCommand({
+      name: 'internal', description: 'check the selected port', json: true,
+      options: {port: {type:'number', default:8080, env:true, description:'select a port'}},
+      run({options}) { return options.port + 1; },
+      format: String,
+    });
+    const cli = {name:'check', command};
+    for (const text of [renderHelp(cli), renderHelp(cli, 'full'), renderMarkdown(cli)]) {
+      if (!text.includes('8080') || text.includes('check internal')) throw new Error(text);
+    }
+    if (!renderMarkdown(cli).includes('CHECK_PORT')) throw new Error('missing variable');
+    if (await run(cli, {env:{CHECK_PORT:'8000'}})) throw new Error('check failed');
   `;
+  writeFileSync(
+    resolve(cwd, 'package.json'),
+    JSON.stringify({ name: 'consumer', version: '1.2.3' }),
+  );
   writeFileSync(resolve(cwd, 'check.mts'), program);
   execFileSync(
     resolve('node_modules/.bin/tsc'),
@@ -53,7 +63,11 @@ try {
     { cwd, stdio: 'inherit' },
   );
   for (const runtime of ['node', 'bun']) {
-    assert.equal(execFileSync(runtime, ['check.mts'], { cwd, encoding: 'utf8' }), '9001\n');
+    const invoke = (...args: string[]) =>
+      execFileSync(runtime, ['check.mts', ...args], { cwd, encoding: 'utf8' });
+    assert.equal(invoke('--port', '9000', '--json'), '9001\n');
+    assert.equal(invoke(), '8001\n');
+    assert.equal(invoke('--version'), 'v1.2.3\n');
   }
   for (const [executable, args, versionFlag, flags] of [
     [

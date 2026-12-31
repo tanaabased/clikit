@@ -1,0 +1,8 @@
+{
+  "service": { "name": "atlas", "port": 3000 },
+  "tags": ["stable", "api"],
+  "workers": [
+    { "id": "web", "replicas": 2 },
+    { "id": "jobs", "replicas": 1 }
+  ]
+}

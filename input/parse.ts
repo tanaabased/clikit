@@ -1,0 +1,174 @@
+import type { Cli } from '../command.js';
+import type { Options, Values } from './options.js';
+import { describe, minimum, type Field } from './definition.js';
+
+export function switchValue(value: string): boolean | undefined {
+  const key = value.trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on', 'enabled'].includes(key)) return true;
+  if (['', '0', 'false', 'no', 'off', 'disabled'].includes(key)) return false;
+}
+
+export class UsageError extends Error {}
+
+function flag(value: string, name: string) {
+  const enabled = switchValue(value);
+  if (enabled === undefined) throw new UsageError('expected on or off for ' + name);
+  return enabled;
+}
+
+function resolve(field: Field, raw: string | string[] | undefined) {
+  const { option, name, position, metavar } = field;
+  const label = position === 'only' ? metavar : '--' + name;
+  if (option.type === 'list') {
+    const items = Array.isArray(raw)
+      ? raw
+      : (raw
+          ?.split(',')
+          .map((item) => item.trim())
+          .filter(Boolean) ?? [...option.default]);
+    if (items.length < minimum(option))
+      throw new UsageError(
+        'expected at least ' +
+          minimum(option) +
+          (position ? ' ' + metavar + ' arguments' : ' values for ' + label),
+      );
+    return items;
+  }
+  if (Array.isArray(raw)) throw new UsageError('expected one value for ' + label);
+  if (option.type === 'boolean') return raw === undefined ? option.default : flag(raw, label);
+  if (option.type === 'number') {
+    const value = raw === undefined ? option.default : Number(raw);
+    if (
+      raw?.trim() === '' ||
+      !Number.isFinite(value) ||
+      (option.min !== undefined && value < option.min) ||
+      (option.max !== undefined && value > option.max)
+    )
+      throw new UsageError('invalid number for ' + label);
+    return value;
+  }
+  const value = raw ?? option.default;
+  if (option.choices && !option.choices.includes(value))
+    throw new UsageError('expected ' + label + ' to be one of ' + option.choices.join(', '));
+  return value;
+}
+
+type Invocation<O extends Options> =
+  | { action: 'quick' | 'full' | 'version' }
+  | {
+      action: 'run';
+      options: Values<O>;
+      json: boolean;
+      auto: boolean;
+      debug?: { namespace: string; selector: string };
+      supplied: Set<keyof O>;
+    };
+
+export function parse<O extends Options, R>(
+  cli: Cli<O, R>,
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Invocation<O> {
+  const { command } = cli;
+  const { options, debug, positional, autoEnv } = describe(cli);
+  const named = new Map<string, Field>();
+  for (const field of options) {
+    if (field.position === 'only') continue;
+    named.set('--' + field.name, field);
+    if (field.option.short) named.set('-' + field.option.short, field);
+  }
+  const globals = new Set<string>();
+  if (debug) globals.add('--debug');
+  if (command.json) globals.add('--json');
+  if (command.auto) globals.add('--auto');
+  const values = new Map<string, string | string[]>();
+  const paths: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === '--') {
+      paths.push(...argv.slice(i + 1));
+      break;
+    }
+    if (arg === '-h') return { action: 'quick' };
+    if (arg === '--help') return { action: 'full' };
+    if (arg === '--version' || arg === '-V') return { action: 'version' };
+    if (!arg.startsWith('-') || arg === '-') {
+      paths.push(arg);
+      continue;
+    }
+    const split = arg.indexOf('=');
+    const key = split < 0 ? arg : arg.slice(0, split);
+    let value = split < 0 ? undefined : arg.slice(split + 1);
+    if (globals.has(key)) {
+      values.set(key.slice(2), value ?? '1');
+      continue;
+    }
+    const field = named.get(key);
+    if (!field) throw new UsageError('unknown option ' + key);
+    const { option, name } = field;
+    if (option.type === 'boolean') value ??= '1';
+    if (value === undefined) {
+      const next = argv[++i];
+      if (
+        next === undefined ||
+        (next.startsWith('-') &&
+          next !== '-' &&
+          !(option.type === 'number' && Number.isFinite(Number(next))))
+      )
+        throw new UsageError(key + ' requires a value');
+      value = next;
+    }
+    if (option.type === 'list') {
+      const list = values.get(name) ?? [];
+      if (Array.isArray(list)) list.push(value);
+      values.set(name, list);
+    } else values.set(name, value);
+  }
+  if (paths.length) {
+    if (!positional) throw new UsageError('unexpected argument ' + paths[0]);
+    if (values.has(positional))
+      throw new UsageError('use either positional arguments or --' + positional);
+    values.set(positional, paths);
+  }
+  const supplied = new Set<string>();
+  const result = Object.fromEntries(
+    options.map((field) => {
+      const raw = values.get(field.name) ?? (field.env ? env[field.env] : undefined);
+      if (raw !== undefined) supplied.add(field.name);
+      return [field.name, resolve(field, raw)];
+    }),
+  ) as Values<O>;
+  if (command.forms) {
+    const matches = command.forms.filter(
+      (f) =>
+        f.required.every((n) => supplied.has(n)) &&
+        [...supplied].every((n) => f.required.includes(n) || f.optional.includes(n)),
+    );
+    if (matches.length !== 1) throw new UsageError('expected exactly one supported invocation');
+  }
+  const json = flag(String(values.get('json') ?? '0'), '--json');
+  const auto = autoEnv
+    ? flag(String(values.get('auto') ?? env[autoEnv] ?? '0'), '--auto') ||
+      json ||
+      flag(env.CI ?? '', 'CI') ||
+      flag(env.NONINTERACTIVE ?? '', 'NONINTERACTIVE')
+    : json;
+  return {
+    action: 'run',
+    options: result,
+    supplied,
+    json,
+    auto,
+    debug: debug
+      ? {
+          namespace: debug.namespace,
+          selector: String(
+            values.get('debug') ??
+              env[debug.env] ??
+              env.DEBUG ??
+              (env.RUNNER_DEBUG === '1' ? '1' : '0'),
+          ),
+        }
+      : undefined,
+  };
+}

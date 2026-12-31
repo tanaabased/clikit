@@ -8,13 +8,13 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 ## Scope
 
-CLI Kit owns the single-command library and shell starters. Callers own their handlers, side effects and exit codes.
+The clikit package owns the single-command library and shell starters. Callers own their handlers, side effects and exit codes.
 
 Use the ignored `.temp/` directory for experiments.
 
 ## Organization
 
-Edit root TypeScript modules and `starters/`. The build emits JavaScript, declarations and versioned shell copies in `dist/`.
+Keep the public exports in `index.ts` and `docs.ts`, and the shared command contract in `command.ts`. Edit options and parsing in `input/`, terminal and Markdown rendering in `help/`, and execution, routing and version detection in `runtime/`. Keep specs beside their owners. Edit shell originals in `starters/`. The build generates `dist/`.
 
 ## Development
 
@@ -27,8 +27,11 @@ Run `bun install --frozen-lockfile` and `bun run test`. Check the installed pack
 
 Contributor guides live in `docs/contributing/`.
 
+- Before editing the README, authoring guide or API reference, read [Write a README](docs/contributing/readme.md).
+- Before changing module boundaries, exports or file layout, read [Design a TypeScript or JavaScript module](docs/contributing/typescript-module.md).
 - Before changing a TypeScript command or its help, read [Build a TypeScript or JavaScript CLI](docs/contributing/typescript-cli.md).
 - Before changing Bash or PowerShell starters, read [Build a shell CLI](docs/contributing/shell-cli.md).
+- Before changing runnable scenarios in `examples/*/README.md` or their fixtures, read [Write a Leia scenario](docs/contributing/leia.md).
 - Before changing package contents or npm delivery, read [Configure npm releases](docs/contributing/npm-release.md).
 
 If no guide covers the change, follow the repository's written instructions. Where they leave a choice open, match the conventions in nearby files that serve the same purpose.
@@ -37,8 +40,10 @@ If no guide covers the change, follow the repository's written instructions. Whe
 
 ## Documentation
 
-Keep the first runnable example in [README.md](README.md) and checkout instructions in [CONTRIBUTING.md](CONTRIBUTING.md). Change them when the reader needs to do something differently.
+Use [Tanaab’s documentation style](https://github.com/tanaabased/canon/blob/main/standards/documentation.md#style) for published prose, regardless of the author’s personal or agent voice. Use sentence case for headings, instructions, example introductions and API descriptions. Address the reader directly. Keep `clikit` lowercase and preserve identifiers, commands and captured output. Terminal help and diagnostics follow the CLI guide’s lowercase convention.
+
+Keep the first runnable example in [README.md](README.md), the walkthrough in [Write a single-command CLI](docs/authoring.md), the public contract in the [API reference](docs/api.md) and checkout instructions in [CONTRIBUTING.md](CONTRIBUTING.md). Update only the pages affected by a change in how readers use the project.
 
 ## Validation
 
-Run the affected spec first. For shipped changes, build and [test the tarball](CONTRIBUTING.md#testing). Never stage or publish a release as a test.
+Run the affected spec first. The Merge, endpoint and items scenarios are safe to run locally with `bun run test:examples`. For shipped changes, build and [test the tarball](CONTRIBUTING.md#testing). Never stage or publish a release as a test.

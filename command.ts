@@ -1,24 +1,87 @@
-type Option = {
-  description: string;
-  env?: string;
-} & (
-  | { type: 'string'; default: string; choices?: readonly string[] }
-  | { type: 'number'; default: number; min?: number; max?: number }
-  | { type: 'boolean'; default: boolean }
-  | { type: 'list'; default: readonly string[] }
-);
+import type { Options, Values } from './input/options.js';
 
-export type Options = Record<string, Option>;
-export type Values<O extends Options> = {
-  [K in keyof O]: Extract<Option, { type: O[K]['type'] }>['default'];
+export type Block = string | { readonly literal: string };
+export function literal(text: string) {
+  return { literal: text } as const;
+}
+
+type Color = `#${string}` | 'green' | 'yellow' | 'red';
+export interface Theme {
+  primary: Color;
+  secondary: Color;
+  success: Color;
+  warning: Color;
+  error: Color;
+}
+
+type Form<Key extends string> = {
+  outcome: string;
+  required: readonly Key[];
+  optional: readonly Key[];
 };
 
-export interface Command<O extends Options = Options> {
-  name: string;
-  description: string;
-  options: O;
-  examples?: readonly { command: string; outcome: string }[];
-  version?: string | (() => string);
-  debug?: { namespace: string; env?: string };
-  json?: boolean;
+type Example = {
+  name?: string;
+  description?: Block;
+  outcome: string;
+  command: string;
+};
+
+export interface Context<O extends Options> {
+  options: Values<O>;
+  auto: boolean;
+  supplied: ReadonlySet<keyof O>;
+  debug(message: string): void;
+  warn(message: string): void;
+  error(message: string): void;
+  fail(message: string, code?: number): never;
+  style: Record<'action' | 'target' | 'success' | 'warning' | 'error', (text: string) => string>;
 }
+
+export interface Command<O extends Options, Result = string> {
+  /** Internal identity only. The executable name comes from the CLI. */
+  name?: string;
+  description: Block;
+  options: O;
+  forms?: readonly Form<keyof O & string>[];
+  usage?: { quick?: Block; full?: Block };
+  environment?: Readonly<Record<string, Block>>;
+  examples?: readonly Example[];
+  notes?: readonly Block[];
+  fullHelp?: Block;
+  json?: boolean;
+  auto?: boolean;
+  run(context: Context<O>): Result | Promise<Result>;
+  format?(result: Result): string;
+}
+
+export interface Cli<O extends Options, Result = string> {
+  name: string;
+  command: Command<O, Result>;
+  theme?: Partial<Theme>;
+  envPrefix?: string;
+  debug?: false | { namespace?: string; env?: string };
+  version?: string;
+}
+
+type Awaitable<T> = T | Promise<T>;
+export interface Runtime {
+  entrypoint?: string;
+  interactive?: boolean;
+  argv?: readonly string[];
+  env?: Readonly<Record<string, string | undefined>>;
+  stdout?(text: string): Awaitable<void>;
+  stderr?(text: string): Awaitable<void>;
+  onError?(error: unknown): Awaitable<{ message: string; code: number }>;
+  drain?(): Awaitable<void>;
+}
+
+export function defineCommand<const O extends Options, R = string>(
+  command: Command<O, R>,
+): Command<O, R> {
+  return command;
+}
+
+export type Definition = Omit<Cli<Options, unknown>, 'command'> & {
+  command: Omit<Command<Options, unknown>, 'run' | 'format'>;
+};

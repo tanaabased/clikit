@@ -36,18 +36,22 @@
     "lint": "bun run lint:eslint && bun run format:check",
     "typecheck": "bun run --bun tsc --noEmit",
     "build": "bun scripts/build.ts",
-    "test": "bun run --bun mocha \"*.spec.ts\"",
-    "test:package": "bun scripts/test-package.ts"
+    "test": "bun run --bun mocha \"*.spec.ts\" \"{help,input,runtime}/**/*.spec.ts\"",
+    "test:package": "bun scripts/test-package.ts",
+    "leia": "bun ./node_modules/.bin/leia",
+    "test:examples": "bun run build && bun run leia \"examples/*/README.md\" --shell bash --retry 0"
   },
   "name": "@tanaab/clikit",
   "dependencies": {
     "ansis": "^4.6.2",
-    "debug": "^4.4.3"
+    "marked": "^18.2.1",
+    "wrap-ansi": "^9.0.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@lando/leia": "^2.0.0",
+    "@tanaab/merge": "^1.0.0",
     "@types/bun": "^1.5.0",
-    "@types/debug": "^4.1.13",
     "@types/mocha": "^10.0.10",
     "@types/node": "26",
     "eslint": "^10.17.0",
