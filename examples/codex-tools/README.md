@@ -6,7 +6,7 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 # Preview a Codex Tools command
 
-Explore the command tree from [Codex Tools](https://github.com/tanaabased/codex-tools) without touching an installation. Every operation stops at a [plan](plan.ts). Run these examples from this directory with Bun and jq.
+Explore the command tree from [Codex Tools](https://github.com/tanaabased/codex-tools) without touching an installation. Every operation stops at a [plan](plan.ts). Run these examples from this directory with Bash, Bun and jq.
 
 ## Testing
 
@@ -32,6 +32,12 @@ Explore the command tree from [Codex Tools](https://github.com/tanaabased/codex-
 # should let a local option override the environment after a global flag
 CODEX_TOOLS_REPO_ROOT=./one ./codex-tools.ts --json cache sync --repo-root ./two --dry-run |
   jq -e '.values["repo-root"] == "./two" and .values["dry-run"]'
+
+# should keep executable code out of the cached command definition
+./manifest.ts | jq -e '.commands.cache.commands.sync | has("options") and (has("load") or has("run") | not)'
+
+# should dispatch an alias from the generated manifest
+./cached.ts <(./manifest.ts) doctor --json | jq -e '.preview and .command == "status"'
 
 # should accept one config path and the extracted package
 ./codex-tools.ts cloud verify cloud.config.js --package ./pkg --json |

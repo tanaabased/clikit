@@ -81,8 +81,12 @@ export interface Runtime {
   drain?(): Awaitable<void>;
 }
 
+export type HandlerSource<O extends Options, R> = Awaitable<
+  Command<O, R>['run'] | Pick<Command<O, R>, 'run' | 'format'>
+>;
+
 export type LazyCommand<O extends Options, R = string> = Omit<Command<O, R>, 'run' | 'format'> & {
-  load(): Promise<Pick<Command<O, R>, 'run' | 'format'>>;
+  load(): HandlerSource<O, R>;
 };
 
 export function defineCommand<const O extends Options, R = string>(

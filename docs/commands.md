@@ -9,6 +9,10 @@ bun examples/codex-tools/codex-tools.ts cloud verify --help
 bun examples/codex-tools/codex-tools.ts --json cloud verify --package ./pkg
 ```
 
+## Choose a starting point
+
+For one command, start with [Merge](../examples/merge/cli.ts). For a group of commands, copy the [Codex Tools launcher](../examples/codex-tools/codex-tools.ts) and replace its [command map](../examples/codex-tools/commands.ts). Start with the [cached launcher](../examples/codex-tools/cached.ts) when a large catalog would otherwise require importing many files on every invocation.
+
 ## Register commands
 
 Pass `commands` to [run](api.md#run). The keys supply the words after the executable. Each group lists its immediate children. Import another package’s command and register it under a key the same way.
@@ -40,7 +44,11 @@ Save this as `tools.ts`. Both `bun tools.ts --profile test doctor` and `bun tool
 
 Use a single [command](authoring.md) when the executable itself is the entire invocation. A one-entry `commands` map still requires a command name.
 
+To add commands programmatically, assemble the map before calling `run`. For example, `commands: { status, cloud: { commands: cloudCommands } }` puts an imported map under `tools cloud`. Give each contributor a distinct key. Spreading two maps with the same key would silently overwrite one command before clikit sees it.
+
 ## Load the handler on demand
+
+Prefer `load: () => import('./handler.js')` for commands with their own dependencies. Inside the module, use ordinary static imports. For a small function already in scope, use `run: handler`. If you select the function at invocation time, use `load: () => handler`. The loader chooses a handler. The handler receives the command context.
 
 In [cloud.ts](../examples/codex-tools/cloud.ts), the `verify` command accepts one optional config path and requires `--package`. Keep these definitions and help in the command file. Move expensive imports into the handler module.
 
@@ -93,6 +101,8 @@ bun examples/codex-tools/manual.ts cache sync
 ```
 
 ## Cache the command tree
+
+The `--json` flag prints the result of one invocation. [`createManifest(cli)`](api.md#createmanifest) exports the whole command tree for later use, without calling any handlers.
 
 When a large CLI spends time importing definitions, generate a [manifest](../examples/codex-tools/manifest.ts) alongside the build. Run these commands from the checkout root.
 

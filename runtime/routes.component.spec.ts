@@ -161,6 +161,22 @@ describe('command routing', () => {
     assert.deepEqual(loaded, ['copy', 'copy', 'copy', 'copy']);
     assert.equal((await invoke(cli, ['ping'])).out, 'pong\n');
   });
+  it('should accept a direct function, a deferred function and an async cached function', async () => {
+    const hello = ({ path }: Context<Options>) => 'hello ' + path.join(' ');
+    const metadata = { description: 'greet', options: {} };
+    const cli = {
+      name: 'tool',
+      commands: {
+        direct: defineCommand({ ...metadata, run: hello }),
+        deferred: defineCommand({ ...metadata, load: () => hello }),
+      },
+    };
+    for (const name of ['direct', 'deferred']) {
+      assert.equal((await invoke(cli, [name])).out, 'hello ' + name + '\n');
+    }
+    const cached: CachedCli = { ...createManifest(cli), load: async () => hello };
+    assert.equal((await invoke(cached, ['deferred'])).out, 'hello deferred\n');
+  });
   it('should retain diagnostics and drain when the selected module fails to load', async () => {
     const { cli, loaded } = fixture();
     assert.deepEqual(await invoke(cli, ['broken']), {

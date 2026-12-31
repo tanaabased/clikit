@@ -1,4 +1,4 @@
-import type { Command, Definition } from '../command.js';
+import type { Command, Definition, HandlerSource } from '../command.js';
 import type { Options } from '../input/options.js';
 import { describe, key } from '../input/definition.js';
 import { UsageError } from '../input/parse.js';
@@ -7,8 +7,8 @@ import { namespace } from './namespace.js';
 type Metadata = Definition['command'];
 // Each leaf may have different option and result types. Only dispatch calls the handler.
 type Handler = Pick<Command<Options, unknown>, 'run' | 'format'>;
-type Executable =
-  (Handler & { load?: never }) | { load(): Promise<Handler>; run?: never; format?: never };
+type Loaded = HandlerSource<Options, unknown>;
+type Executable = (Handler & { load?: never }) | { load(): Loaded; run?: never; format?: never };
 type Group<T> = Pick<
   Metadata,
   'aliases' | 'usage' | 'environment' | 'examples' | 'notes' | 'fullHelp'
@@ -27,7 +27,7 @@ export type CommandManifest = Catalog & {
   schema: 1;
   routes: Record<string, Record<string, string>>;
 };
-export type CachedCli = CommandManifest & { load(path: readonly string[]): Promise<Handler> };
+export type CachedCli = CommandManifest & { load(path: readonly string[]): Loaded };
 export type Source = Definition | MultiCli | Catalog | CommandManifest;
 type Parent = Group<unknown>;
 

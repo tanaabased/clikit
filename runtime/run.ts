@@ -116,9 +116,14 @@ export async function run(
       };
       // The selected definition and its parsed values always travel together.
       type Handler = Pick<Command<Options, unknown>, 'run' | 'format'>;
-      const leaf = cli.command as typeof cli.command & Handler & { load?: () => Promise<Handler> };
-      const command =
-        'schema' in root ? await root.load(context.path) : leaf.load ? await leaf.load() : leaf;
+      const leaf = cli.command as Handler | LazyCommand<Options, unknown>;
+      const handler =
+        'schema' in root
+          ? await root.load(context.path)
+          : 'load' in leaf
+            ? await leaf.load()
+            : leaf;
+      const command = typeof handler === 'function' ? { run: handler } : handler;
       if (typeof command?.run !== 'function')
         throw new Error('expected a run handler for ' + cli.name);
       const result = await command.run(context);

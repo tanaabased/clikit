@@ -187,7 +187,7 @@ Use `globals` for optional named [options](#options) available before, between a
 
 ### `LazyCommand`
 
-Pass `load: () => import('./handler.js')` in place of `run` and `format`. The module must export `run` and may export `format`. The runner awaits it after parsing and validation. Import failures use the same error and drain hooks as handler failures.
+Pass `load: () => import('./handler.js')` in place of `run` and `format`. The module must export `run` and may export `format`. A loader can also return a handler function, directly or through a promise. For a function you already have, use `run: handler`. The runner awaits it after parsing and validation. Import failures use the same error and drain hooks as handler failures.
 
 ### `CommandManifest`
 
@@ -195,7 +195,7 @@ The versioned JSON data returned by [createManifest](#createmanifest) includes r
 
 ### `CachedCli`
 
-Combine a trusted [manifest](#commandmanifest) with `load(path)` to execute it. The loader receives canonical segments and returns a promise for the handler module. Use a known set of imports. See the [cached launcher](../examples/codex-tools/cached.ts).
+Combine a trusted [manifest](#commandmanifest) with `load(path)` to execute it. The loader receives canonical segments and returns the same function or module as a [lazy command](#lazycommand). Use a known set of imports. See the [cached launcher](../examples/codex-tools/cached.ts).
 
 ## Documentation
 
