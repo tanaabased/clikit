@@ -1,0 +1,18 @@
+# model-template: .gitignore.mtpl.txt
+# model-template-partials: []
+# model-template-instructions: https://github.com/tanaabased/canon/blob/main/skills/render-model-template/SKILL.md#workflow
+
+.DS_Store
+._*
+.*.swp
+*.log
+.temp/
+
+.env
+.env.*
+!.env.example
+
+node_modules/
+*.tgz
+
+dist/

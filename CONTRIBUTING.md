@@ -1,0 +1,80 @@
+<!--
+model-template: CONTRIBUTING.md.mtpl.txt
+model-template-partials: [contributing-guides.md.mtpl.txt]
+model-template-instructions: https://github.com/tanaabased/canon/blob/main/skills/render-model-template/SKILL.md#workflow
+-->
+
+# Contributing
+
+Try changing the port default and checking both help views. For a first command, see the [quickstart](README.md#quickstart).
+
+## Install
+
+Use Bun 1 and Node.js 26 with npm. The shell checks use Bash, PowerShell and ShellCheck. The [Brewfile](Brewfile) lists the development tools for Homebrew.
+
+```sh
+# should create a local checkout
+git clone https://github.com/tanaabased/clikit.git
+cd clikit
+
+# should install the locked dependencies
+bun install --frozen-lockfile --ignore-scripts
+
+# should print port 3000
+bun examples/port.ts --port 3000
+```
+
+## Development
+
+Change `default` in [examples/port.ts](examples/port.ts). Run these from the checkout. Bun reads the source directly.
+
+```sh
+# should show the new default in both views
+bun examples/port.ts -h
+bun examples/port.ts --help
+```
+
+## Testing
+
+| Command                             | Purpose                                    |
+| ----------------------------------- | ------------------------------------------ |
+| `bun run --bun mocha parse.spec.ts` | Check input resolution.                    |
+| `bun run test`                      | Run all unit and component tests.          |
+| `bun run typecheck`                 | Check source, scripts, examples and tests. |
+| `bun run lint`                      | Check code and formatting.                 |
+| `shellcheck starters/items.sh`      | Check the Bash starter.                    |
+
+For package changes, test what a fresh project installs. The last command installs dependencies in a temporary directory and removes it on exit.
+
+```sh
+# should build the library, declarations and shell starters
+bun run build
+
+# should exercise the packed files under Node.js, Bun, Bash and PowerShell
+archive="$(npm pack --ignore-scripts --silent)"
+bun run test:package "$archive"
+```
+
+Pull requests run [static checks](.github/workflows/pr-linter.yml), [tests](.github/workflows/pr-unit-tests.yml) and a [release dry run](.github/workflows/pr-release-tests.yml).
+
+<!-- model-template-partial: contributing-guides.md.mtpl.txt -->
+
+## Guides
+
+Find your task or files below and follow the linked guide. Paths are relative to this document.
+
+| Concern             | Category | Applies to                                                                                          | Guide                                                                                                                                                                                               |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript commands | Code     | • `examples/*.ts`<br>• `!examples/source-version.ts`<br>• `index.ts`<br>• `parse.ts`<br>• `help.ts` | [docs/contributing/typescript-cli.md](docs/contributing/typescript-cli.md) <!-- https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/guides/code-typescript-cli.md --> |
+| Shell commands      | Code     | • `starters/*.sh`<br>• `starters/*.ps1`                                                             | [docs/contributing/shell-cli.md](docs/contributing/shell-cli.md) <!-- https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/guides/code-shell-cli.md -->                |
+| npm packaging       | Releases | • `package.json`<br>• `scripts/*.ts`<br>• `.github/workflows/*release*.yml`                         | [docs/contributing/npm-release.md](docs/contributing/npm-release.md) <!-- https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/guides/release-npm-package.md -->       |
+
+If there’s no guide for your change, check the repository’s instructions and follow the examples in similar files nearby.
+
+<!-- /model-template-partial -->
+
+## Submitting changes
+
+[Report vulnerabilities privately](SECURITY.md). Otherwise, search [existing issues](https://github.com/tanaabased/clikit/issues) and add a reproduction to a match before opening a new issue.
+
+Open a pull request against `main`. Link the issue and show how you verified the change. Use a draft while work remains.

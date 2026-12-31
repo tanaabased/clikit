@@ -1,0 +1,59 @@
+{
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Define a command once for argument parsing, terminal help and Markdown reference pages.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./docs": {
+      "types": "./dist/docs.d.ts",
+      "import": "./dist/docs.js"
+    }
+  },
+  "files": [
+    "dist",
+    "SECURITY.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tanaabased/clikit.git"
+  },
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "scripts": {
+    "lint:eslint": "bun run --bun eslint .",
+    "format:check": "bun run --bun prettier . --check --ignore-unknown",
+    "format:write": "bun run --bun prettier . --write --ignore-unknown",
+    "lint": "bun run lint:eslint && bun run format:check",
+    "typecheck": "bun run --bun tsc --noEmit",
+    "build": "bun scripts/build.ts",
+    "test": "bun run --bun mocha \"*.spec.ts\"",
+    "test:package": "bun scripts/test-package.ts"
+  },
+  "name": "@tanaab/clikit",
+  "dependencies": {
+    "ansis": "^4.6.2",
+    "debug": "^4.4.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.5.0",
+    "@types/debug": "^4.1.13",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "26",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.3.0",
+    "globals": "^17.15.1",
+    "mocha": "^12.0.3",
+    "prettier": "^3.10.3",
+    "typescript": "^6",
+    "typescript-eslint": "^8.79.0"
+  }
+}

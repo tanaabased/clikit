@@ -1,0 +1,9 @@
+# model-template: .prettierignore.mtpl.txt
+# model-template-partials: []
+# model-template-instructions: https://github.com/tanaabased/canon/blob/main/skills/render-model-template/SKILL.md#workflow
+
+node_modules
+dist
+coverage
+bun.lock
+docs/contributing/
