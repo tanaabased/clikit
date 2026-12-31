@@ -19,11 +19,12 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 ## Overview
 
-CLI Kit helps TypeScript authors build single commands for Bun and Node.js. You define the options and supply a handler and a formatter.
+CLI Kit currently supports single-command CLIs. Choose a starter based on where the command needs to run.
 
-- [Resolve a port](examples/port.ts) from a flag, an environment variable or a default.
-- [Count repeated items](examples/items.ts) and send diagnostics to stderr while a script reads JSON from stdout.
-- Start a standalone shell command with the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) example.
+- **Multiple operating systems** — write one TypeScript command in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port.ts) or [count items and return JSON](examples/items.ts).
+- **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
+
+Multi-command support is planned for Bun.
 
 ## Quickstart
 
