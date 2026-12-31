@@ -5,7 +5,7 @@ tags: [code, typescript, javascript]
 status: complete
 managed-by: tanaab/canon
 source: guides/code-typescript-module.md
-version: '1.0.0-3-g2fd171e'
+version: '1.1.0'
 ---
 
 <!--
@@ -16,7 +16,7 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 # Design a TypeScript or JavaScript module
 
-**STANDARD:** [Coding](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/standards/coding.md)
+**STANDARD:** [Coding](https://github.com/tanaabased/canon/blob/v1.1.0/standards/coding.md)
 
 ## Why
 
@@ -42,10 +42,10 @@ For new tooling, prepare `package.json` first. Add only missing dependencies for
 
 ```sh
 # should install the dependencies for the shared lint and format configuration
-bun add -d eslint @eslint/js globals eslint-config-prettier prettier
+bun add -d @tanaab/canon eslint@10 prettier@3
 
-# should add the compiler and lint rules for TYPESCRIPT
-bun add -d typescript typescript-eslint
+# should add the compiler for TYPESCRIPT
+bun add -d typescript@6
 
 # should provide runtime declarations for TYPESCRIPT targeting BUN
 bun add -d @types/bun
@@ -53,7 +53,7 @@ bun add -d @types/bun
 
 ## Steps
 
-Follow the [rendering instructions](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/skills/render-model-template/SKILL.md#workflow) for `.mtpl.txt` files.
+Follow the [rendering instructions](https://github.com/tanaabased/canon/blob/v1.1.0/skills/render-model-template/SKILL.md#workflow) for `.mtpl.txt` files.
 
 1. Pick a real caller. Trace its import through any re-exports to the implementation. Identify the names, types, defaults, effects and errors the caller relies on. For a new module, sketch the smallest useful call first.
 2. Find the nearest owner. For layout changes, [map the migration](#migrate-an-existing-layout). Check existing implementations, tests, package entrypoints and local conventions. Keep the owner's language, including for a new file in a JavaScript package. Prefer TypeScript and ES modules for an independent implementation unless the host or distribution favors plain JavaScript. Convert existing code only on explicit request.
@@ -65,25 +65,29 @@ Follow the [rendering instructions](https://github.com/tanaabased/canon/blob/2fd
 
 Use the package that owns the module unless another target directory was specified. Select only the files needed here. Check inherited settings and equivalent local files first, including `.mjs` configurations. Root-only rows apply only when the selected package is the repository root. The root `Brewfile` reads the runtime files beside it.
 
-| Destination          | Template                                                                                                                                      | When needed                                                                                        | Ownership |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------- |
-| `.bun-version`       | [.bun-version](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/.bun-version.mtpl.txt)             | Required at the root for Bun development.                                                          | `starter` |
-| `.editorconfig`      | [.editorconfig](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/.editorconfig.mtpl.txt)           | Optional at the repository root when setting up consistent editing for module files.               | `starter` |
-| `.gitattributes`     | [.gitattributes](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/.gitattributes.mtpl.txt)         | Optional at the repository root when module files need explicit checkout or line-ending rules.     | `starter` |
-| `.gitignore`         | [.gitignore](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/.gitignore.mtpl.txt)                 | Optional when untracked build outputs or compiler state would otherwise appear in `git status`.    | `starter` |
-| `.node-version`      | [.node-version](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/.node-version.mtpl.txt)           | Required at the root when developing or testing with Node.                                         | `starter` |
-| `.prettierignore`    | [.prettierignore](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/.prettierignore.mtpl.txt)       | Optional when generated or literal files need to stay outside formatting checks.                   | `starter` |
-| `Brewfile`           | [Brewfile](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/Brewfile.mtpl.txt)                     | Required at the repository root for core and project-specific system tools.                        | `starter` |
-| `eslint.config.js`   | [eslint.config.js](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/eslint.config.js.mtpl.txt)     | Required when using ESLint on modules. Respect existing ESM and CommonJS boundaries.               | `starter` |
-| `package.json`       | [package.json](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/package.json.mtpl.txt)             | Required when dependencies, public exports, entrypoints or build scripts need setup.               | `starter` |
-| `prettier.config.js` | [prettier.config.js](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/prettier.config.js.mtpl.txt) | Optional when the project uses Prettier for module files and lacks shared settings.                | `starter` |
-| `tsconfig.json`      | [tsconfig.json](https://github.com/tanaabased/canon/blob/2fd171ed87656d22703267c1320741000f351fd4/templates/tsconfig.json.mtpl.txt)           | Required when the module needs type checking. Keep existing emit and declaration configs separate. | `starter` |
+| Destination          | Template                                                                                                    | When needed                                                                                        | Ownership |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------- |
+| `.bun-version`       | [.bun-version](https://github.com/tanaabased/canon/blob/v1.1.0/templates/.bun-version.mtpl.txt)             | Required at the root for Bun development.                                                          | `starter` |
+| `.editorconfig`      | [.editorconfig](https://github.com/tanaabased/canon/blob/v1.1.0/templates/.editorconfig.mtpl.txt)           | Optional at the repository root when setting up consistent editing for module files.               | `starter` |
+| `.gitattributes`     | [.gitattributes](https://github.com/tanaabased/canon/blob/v1.1.0/templates/.gitattributes.mtpl.txt)         | Optional at the repository root when module files need explicit checkout or line-ending rules.     | `starter` |
+| `.gitignore`         | [.gitignore](https://github.com/tanaabased/canon/blob/v1.1.0/templates/.gitignore.mtpl.txt)                 | Optional when untracked build outputs or compiler state would otherwise appear in `git status`.    | `starter` |
+| `.node-version`      | [.node-version](https://github.com/tanaabased/canon/blob/v1.1.0/templates/.node-version.mtpl.txt)           | Required at the root when developing or testing with Node.                                         | `starter` |
+| `.prettierignore`    | [.prettierignore](https://github.com/tanaabased/canon/blob/v1.1.0/templates/.prettierignore.mtpl.txt)       | Optional when generated or literal files need to stay outside formatting checks.                   | `starter` |
+| `Brewfile`           | [Brewfile](https://github.com/tanaabased/canon/blob/v1.1.0/templates/Brewfile.mtpl.txt)                     | Required at the repository root for core and project-specific system tools.                        | `starter` |
+| `eslint.config.js`   | [eslint.config.js](https://github.com/tanaabased/canon/blob/v1.1.0/templates/eslint.config.js.mtpl.txt)     | Required for Tanaab projects. Seed `lintkit` at the owning root unless inherited.                  | `starter` |
+| `package.json`       | [package.json](https://github.com/tanaabased/canon/blob/v1.1.0/templates/package.json.mtpl.txt)             | Required when dependencies, public exports, entrypoints or build scripts need setup.               | `starter` |
+| `prettier.config.js` | [prettier.config.js](https://github.com/tanaabased/canon/blob/v1.1.0/templates/prettier.config.js.mtpl.txt) | Required for Tanaab projects. Seed `lintkit` at the owning root unless inherited.                  | `starter` |
+| `tsconfig.json`      | [tsconfig.json](https://github.com/tanaabased/canon/blob/v1.1.0/templates/tsconfig.json.mtpl.txt)           | Required when the module needs type checking. Keep existing emit and declaration configs separate. | `starter` |
 
 ## Rules
 
 ### Project checks
 
-Configure checks at the package or workspace that owns them. Match file patterns and globals to the sources and tests it maintains. Preserve local exclusions and exceptions. For example, a Vue snippet in documentation alone doesn’t require a Vue lint configuration. Use `.mjs` for ES module configs in a CommonJS package.
+Configure checks at the package or workspace that owns them. For ESLint 10 and Prettier 3.5 or later in major 3, use `lintkit` from `@tanaab/canon` 1.1.0 or later. Re-export the defaults from `@tanaab/canon/lint/eslint` and `@tanaab/canon/lint/prettier`. TypeScript and Vue support apply by file. Keep type checking separate.
+
+When migrating, compare the old and new file lists and effective settings for representative files. Replace copied defaults, retain custom scripts and remove a dependency only after checking its other uses. Keep incompatible toolchains in place. Flag unexplained differences for review. Repeat the migration and verify it produces no further changes.
+
+Match file patterns and globals to the sources and tests it maintains. Preserve local exclusions and exceptions. For example, a Vue snippet in documentation alone doesn’t require a Vue lint configuration. Use `.mjs` for ES module configs in a CommonJS package.
 
 Point editors and CI at the same configuration. For gradual adoption, use `allowJs` to include JavaScript alongside TypeScript. Check types explicitly even when the build succeeds.
 

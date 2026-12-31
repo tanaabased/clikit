@@ -32,6 +32,7 @@ Contributor guides live in `docs/contributing/`.
 - Before changing a TypeScript command or its help, read [Build a TypeScript or JavaScript CLI](docs/contributing/typescript-cli.md).
 - Before changing Bash or PowerShell starters, read [Build a shell CLI](docs/contributing/shell-cli.md).
 - Before changing runnable scenarios in `examples/*/README.md` or their fixtures, read [Write a Leia scenario](docs/contributing/leia.md).
+- Before changing GitHub Actions workflows, read [Write a GitHub Actions workflow](docs/contributing/github-workflow.md).
 - Before changing package contents or npm delivery, read [Configure npm releases](docs/contributing/npm-release.md).
 
 If no guide covers the change, follow the repository's written instructions. Where they leave a choice open, match the conventions in nearby files that serve the same purpose.
