@@ -8,9 +8,34 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 Explore the command tree from [Codex Tools](https://github.com/tanaabased/codex-tools) without touching an installation. Every operation stops at a [plan](plan.ts). Run these examples from this directory with Bash, Bun and jq.
 
+The [configured launcher](configured.ts) adds Cloud from a [provider](sources.ts). It looks for `config.yaml` and `config.json` in the checkout’s ignored `.temp/codex-tools/` directory and stores discovery metadata under `catalog/`. Pass `--config preview.yaml` to load the [YAML fixture](preview.yaml). Use `--no-cache` to skip cache reads and writes. The [offline profile](offline.json) disables Cloud.
+
 ## Testing
 
 ```bash
+# should resolve a profile through the configured status alias
+CODEX_TOOLS_PROFILE=team bun configured.ts doctor --json | jq -e '.command == "status" and .values.profile == "team"'
+
+# should let an explicit file override the environment
+CODEX_TOOLS_PROFILE=team bun configured.ts --config offline.json status --json | jq -e '.values.profile == "offline"'
+
+# should prefer an explicit profile flag over the file
+bun configured.ts --config offline.json status --profile demo --json | jq -e '.values.profile == "demo"'
+
+# should omit Cloud when the selected profile disables it
+bun configured.ts --config offline.json --json -h | jq -e '.help | contains("cloud") | not'
+
+# should show identical Cloud help on a refresh and a warm start
+bun configured.ts --refresh-cache cloud verify --help | diff - <(bun codex-tools.ts cloud verify --help)
+bun configured.ts cloud verify --help | diff - <(bun codex-tools.ts cloud verify --help)
+
+# should keep the CLI settings file separate from the positional Cloud config
+bun configured.ts --config preview.yaml cloud verify build.yaml --package ./pkg --json |
+  jq -e '.command == "cloud verify" and .values.config == "build.yaml"'
+
+# should render the same Markdown from the discovered command
+bun configured-manual.ts cloud verify | diff - <(bun manual.ts cloud verify)
+
 # should list the alias alongside its command
 ./codex-tools.ts | grep -F 'status, doctor'
 

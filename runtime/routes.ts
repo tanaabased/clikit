@@ -1,4 +1,4 @@
-import type { Command, Definition, HandlerSource } from '../command.js';
+import type { Command, Context, Definition, HandlerSource } from '../command.js';
 import type { Options } from '../input/options.js';
 import { describe, key } from '../input/definition.js';
 import { UsageError } from '../input/parse.js';
@@ -6,9 +6,10 @@ import { namespace } from './namespace.js';
 
 type Metadata = Definition['command'];
 // Each leaf may have different option and result types. Only dispatch calls the handler.
-type Handler = Pick<Command<Options, unknown>, 'run' | 'format'>;
+type Handler<C> = Pick<Command<Options, unknown>, 'format'> & { run(context: C): unknown };
 type Loaded = HandlerSource<Options, unknown>;
-type Executable = (Handler & { load?: never }) | { load(): Loaded; run?: never; format?: never };
+type Executable<C = Context<Options>> =
+  (Handler<C> & { load?: never }) | { load(): Loaded; run?: never; format?: never };
 type Group<T> = Pick<
   Metadata,
   'aliases' | 'usage' | 'environment' | 'examples' | 'notes' | 'fullHelp'
@@ -20,7 +21,9 @@ type Settings = Pick<
   Definition,
   'name' | 'debug' | 'envPrefix' | 'version' | 'theme' | 'globals'
 > & { json?: boolean; auto?: boolean };
-export type CommandTree = Group<Executable>['commands'];
+export type CommandTree<C extends Context<Options> = Context<Options>> = Group<
+  Executable<C>
+>['commands'];
 export type MultiCli = Settings & Group<Executable>;
 export type Catalog = Settings & Group<unknown>;
 export type CommandManifest = Catalog & {

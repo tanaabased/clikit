@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["index.ts", "docs.ts"],
+  "include": ["index.ts", "docs.ts", "config.ts"],
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,

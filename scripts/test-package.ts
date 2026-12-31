@@ -29,6 +29,7 @@ try {
   assert.equal(manifest.version, version);
   const program = `
     import { defineCommand, renderHelp, run } from '@tanaab/clikit';
+    import { buildCli, source } from '@tanaab/clikit/config';
     import { createManifest, renderMarkdown } from '@tanaab/clikit/docs';
     const command = defineCommand({
       name: 'internal', description: 'check the selected port', json: true,
@@ -48,6 +49,21 @@ try {
     const cached = { ...manifest, load: () => import('./handler.mts') };
     if (await run(cached, {argv:['network','check','--json'],env:{},stdout:s=>{out+=s}}) || out !== '8081\\n')
       throw new Error('cached dispatch failed: ' + out);
+    const configured = buildCli<{profile:string}>([
+      source.flags(), source.file('./profile.yaml'),
+      {
+        name: 'check', commands: { report: {
+          description: 'print selected profile', options: {},
+          async run({config}) { return (await config.app()).profile; },
+        }},
+        parseApp(data) { return {profile:String(data.profile)}; },
+      }
+    ]);
+    const existing = buildCli([tree]);
+    if (!(await existing.prepare()).cli.commands.network) throw new Error('lost existing command');
+    let report = '';
+    if (await run(configured,{argv:['report','--no-cache'],env:{},stdout:text=>{report+=text}}) || report !== 'from-yaml\\n')
+      throw new Error('configured dispatch failed: ' + report);
     if (await run(cli, {env:{CHECK_PORT:'8000'}})) throw new Error('check failed');
   `;
   writeFileSync(
@@ -63,6 +79,7 @@ try {
     }
   `,
   );
+  writeFileSync(resolve(cwd, 'profile.yaml'), 'app:\n  profile: from-yaml\n');
   writeFileSync(resolve(cwd, 'check.mts'), program);
   execFileSync(
     resolve('node_modules/.bin/tsc'),

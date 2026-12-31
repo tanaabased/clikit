@@ -14,7 +14,7 @@ Use the ignored `.temp/` directory for experiments.
 
 ## Organization
 
-Keep the public exports in `index.ts` and `docs.ts`, and the shared command contract in `command.ts`. Edit options and parsing in `input/`, terminal and Markdown rendering in `help/`, and execution, routing and version detection in `runtime/`. Keep specs beside their owners. Edit shell originals in `starters/`. The build generates `dist/`.
+Keep the public exports in `index.ts`, `docs.ts` and `config.ts`, and the shared command contract in `command.ts`. Edit options and parsing in `input/`, terminal and Markdown rendering in `help/`, execution, routing and version detection in `runtime/`, and optional source loading and discovery in `config/`. Keep specs beside their owners. Edit shell originals in `starters/`. The build generates `dist/`.
 
 ## Development
 

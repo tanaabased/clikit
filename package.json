@@ -10,6 +10,10 @@
     "./docs": {
       "types": "./dist/docs.d.ts",
       "import": "./dist/docs.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js"
     }
   },
   "files": [
@@ -36,7 +40,7 @@
     "lint": "bun run lint:eslint && bun run format:check",
     "typecheck": "bun run --bun tsc --noEmit",
     "build": "bun scripts/build.ts",
-    "test": "bun run --bun mocha \"*.spec.ts\" \"{help,input,runtime}/**/*.spec.ts\"",
+    "test": "bun run --bun mocha \"*.spec.ts\" \"{config,help,input,runtime}/**/*.spec.ts\"",
     "test:package": "bun scripts/test-package.ts",
     "leia": "bun ./node_modules/.bin/leia",
     "test:examples": "bun run build && bun run leia \"examples/*/README.md\" --shell bash --retry 0"
@@ -45,12 +49,13 @@
   "dependencies": {
     "ansis": "^4.6.2",
     "marked": "^18.2.1",
-    "wrap-ansi": "^9.0.2"
+    "wrap-ansi": "^9.0.2",
+    "@tanaab/merge": "^1.0.0",
+    "js-yaml": "^5.6.2"
   },
   "devDependencies": {
     "@lando/leia": "^2.0.0",
     "@tanaab/canon": "^1.1.0",
-    "@tanaab/merge": "^1.0.0",
     "@types/bun": "^1.5.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "26",

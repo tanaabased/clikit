@@ -2,6 +2,7 @@ import { stripVTControlCharacters as plain } from 'node:util';
 
 import { route, RouteError, type MultiCli, type CachedCli } from './routes.js';
 import type { Cli, Context, Runtime, Definition, Command, LazyCommand } from '../command.js';
+import type { BuiltCli } from '../config/types.js';
 import type { Options } from '../input/options.js';
 import { renderHelp } from '../help/help.js';
 import { parse, switchValue, UsageError } from '../input/parse.js';
@@ -48,18 +49,22 @@ export function run<const O extends Options, R>(
   cli: Omit<Cli<O, R>, 'command'> & { command: LazyCommand<O, R> },
   runtime?: Runtime,
 ): Promise<number>;
-export function run(cli: MultiCli | CachedCli, runtime?: Runtime): Promise<number>;
+export function run(
+  cli: MultiCli | CachedCli | BuiltCli<unknown>,
+  runtime?: Runtime,
+): Promise<number>;
 export async function run(
-  root: Definition | MultiCli | CachedCli,
+  root: Definition | MultiCli | CachedCli | BuiltCli<unknown>,
   runtime: Runtime = {},
 ): Promise<number> {
+  let prepared: Awaited<ReturnType<BuiltCli<unknown>['prepare']>> | undefined;
   let selected: Definition | undefined;
   const env = runtime.env ?? process.env;
   const stdout = runtime.stdout ?? writer(process.stdout);
   const stderr = runtime.stderr ?? writer(process.stderr);
   const color = (tty: boolean) => !env.NO_COLOR && (env.FORCE_COLOR === '1' || tty);
   const display = {
-    theme: root.theme,
+    theme: 'prepare' in root ? undefined : root.theme,
     color: color(!runtime.stdout && !!process.stdout.isTTY),
     width: process.stdout.columns || 80,
   };
@@ -75,8 +80,13 @@ export async function run(
       });
   }
   try {
+    if ('prepare' in root) {
+      prepared = await root.prepare(runtime);
+      root = prepared.cli;
+      display.theme = root.theme;
+    }
     const diagnostics = palette({ theme: root.theme, color: errColor });
-    const { cli, argv } = route(root, runtime.argv ?? process.argv.slice(2));
+    const { cli, argv } = route(root, prepared?.argv ?? runtime.argv ?? process.argv.slice(2));
     selected = cli;
     const input = parse(cli, argv, env);
     if (input.action === 'version') {
@@ -114,6 +124,7 @@ export async function run(
           throw new Failure(message, Number.isInteger(code) && code > 0 && code <= 255 ? code : 1);
         },
       };
+      if (prepared) Object.assign(context, { config: prepared.config });
       // The selected definition and its parsed values always travel together.
       type Handler = Pick<Command<Options, unknown>, 'run' | 'format'>;
       const leaf = cli.command as Handler | LazyCommand<Options, unknown>;
@@ -153,7 +164,7 @@ export async function run(
     }
     let label = 'error';
     try {
-      label = palette({ theme: root.theme, color: errColor }).error(label);
+      label = palette({ theme: display.theme, color: errColor }).error(label);
     } catch {
       /* Invalid palette. */
     }
@@ -174,6 +185,17 @@ export async function run(
     }
   }
   await pending;
+  if (prepared) {
+    try {
+      await prepared.finish();
+    } catch (error) {
+      line(
+        'warning: command cache refresh failed: ' +
+          (error instanceof Error ? error.message : String(error)),
+      );
+      await pending;
+    }
+  }
   try {
     await runtime.drain?.();
   } catch (error) {

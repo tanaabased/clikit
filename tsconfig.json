@@ -5,10 +5,15 @@
     "help/**/*.ts",
     "input/**/*.ts",
     "runtime/**/*.ts",
-    "scripts/**/*.ts"
+    "scripts/**/*.ts",
+    "config/**/*.ts"
   ],
   "compilerOptions": {
-    "paths": { "@tanaab/clikit": ["./index.ts"], "@tanaab/clikit/docs": ["./docs.ts"] },
+    "paths": {
+      "@tanaab/clikit": ["./index.ts"],
+      "@tanaab/clikit/docs": ["./docs.ts"],
+      "@tanaab/clikit/config": ["./config.ts"]
+    },
     "lib": ["ESNext"],
     "target": "ESNext",
     "module": "Preserve",

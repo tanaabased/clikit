@@ -127,3 +127,66 @@ async function load(path: readonly string[]) {
 ```
 
 Regenerate the manifest whenever the command set or help changes. Keep it with the matching application build and leave credentials and machine-specific values out of defaults.
+
+## Load settings and command providers
+
+Use [`buildCli`](api.md#buildcli) when the available commands or settings depend on the installation. Keep a fixed command map for a CLI that always has the same commands. The [configured Codex Tools pilot](../examples/codex-tools/sources.ts) adds Cloud on demand. Try it from the checkout root.
+
+```sh
+bun examples/codex-tools/configured.ts cloud verify --help
+bun examples/codex-tools/configured.ts --config examples/codex-tools/offline.json -h
+bun examples/codex-tools/configured.ts --profile demo doctor --json
+bun examples/codex-tools/configured-manual.ts cloud verify
+```
+
+Start with the CLI definition as the final source. Put the highest priority first. Omit any source you don't want to load.
+
+```ts
+import { run } from '@tanaab/clikit';
+import { buildCli, source } from '@tanaab/clikit/config';
+
+const cli = buildCli<{ profile: string }>([
+  source.flags({ profile: 'app.profile' }),
+  source.explicit(),
+  source.env({ PROFILE: 'app.profile' }),
+  source.user(),
+  source.managed(),
+  source.system(),
+  {
+    name: 'tools',
+    app: { profile: 'local' },
+    parseApp(data) {
+      if (typeof data.profile !== 'string') throw new Error('expected a profile name');
+      return { profile: data.profile };
+    },
+    commands: {
+      status: {
+        description: 'show the selected profile',
+        options: {},
+        async run({ config }) {
+          return (await config.app()).profile;
+        },
+      },
+    },
+  },
+]);
+
+process.exitCode = await run(cli);
+```
+
+Save this as `tools.ts`. With `TOOLS_PROFILE=ci bun tools.ts status --profile demo`, the flag wins and prints `demo`. Pass `--config tools.yaml` to select a file above the environment. A caller can also put a plain object above `source.explicit()` to override the file.
+
+```yaml
+app:
+  profile: work
+theme:
+  primary: '#127354'
+```
+
+Use `config.origin('app.profile')` to inspect which source supplied a value. Pass the result of `await config.app()` to your library to reuse the validated settings. Help skips the product parser.
+
+### Add optional commands
+
+Register providers in code. Give each a stable ID in `providers` and list the enabled IDs in `commandSources`. The [Cloud provider](../examples/codex-tools/sources.ts) imports definitions during discovery and checks the selected path before importing the handler. Supply a revision that changes whenever the metadata changes, including changes to any imported help. Omit it to rediscover after every invocation.
+
+In a settings file, use `command-sources: []` to disable all optional commands. The built-in commands stay available. To see newly installed commands immediately, run `tools --refresh-cache -h` with `source.flags()` enabled. Otherwise, a refresh after the current invocation makes them available on the next one. Use `--no-cache` to bypass disk caching for one invocation.

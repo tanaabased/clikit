@@ -37,6 +37,7 @@ This writes `hello Leia` and a newline to stdout. The returned status is `0`. In
 
 - **`@tanaab/clikit` functions** · [`defineCommand`](#definecommand), [`run`](#run), [`renderUsage`](#renderusage), [`renderHelp`](#renderhelp), [`renderTerminal`](#renderterminal), [`literal`](#literal)
 - **`@tanaab/clikit` types** · [`Cli`](#cli), [`Command`](#command), [`Options`](#options), [`Option`](#option), [`Values`](#values), [`Context`](#context), [`Runtime`](#runtime), [`Theme`](#theme), [`Block`](#block), [`CommandTree`](#commandtree), [`MultiCli`](#multicli), [`LazyCommand`](#lazycommand), [`CommandManifest`](#commandmanifest), [`CachedCli`](#cachedcli)
+- **`@tanaab/clikit/config`** · [`buildCli`](#buildcli), [`source`](#source), [`CliSource`](#clisource), [`ConfigContext`](#configcontext), [`CommandProvider`](#commandprovider), [`BuiltCli`](#builtcli)
 - **`@tanaab/clikit/docs`** · [`renderMarkdown`](#rendermarkdown), [`createManifest`](#createmanifest)
 
 ## Functions
@@ -47,7 +48,7 @@ This writes `hello Leia` and a newline to stdout. The returned status is `0`. In
 
 ### `run`
 
-`run(cli, runtime?) → Promise<number>` parses the input, calls the handler and writes its result. Help and version requests skip the handler. Choose one root `command` or a `commands` map. Bare groups show quick help. The runner waits for writes and the [drain hook](#runtime) before returning.
+`run(cli, runtime?) → Promise<number>` parses the input, calls the handler and writes its result. Help and version requests skip the handler. Choose one root `command`, a `commands` map or a [configured CLI](#builtcli). Bare groups show quick help. The runner waits for writes and the [drain hook](#runtime) before returning.
 
 | Status    | Meaning                                                                                              |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -197,6 +198,48 @@ The versioned JSON data returned by [createManifest](#createmanifest) includes r
 
 Combine a trusted [manifest](#commandmanifest) with `load(path)` to execute it. The loader receives canonical segments and returns the same function or module as a [lazy command](#lazycommand). Use a known set of imports. See the [cached launcher](../examples/codex-tools/cached.ts).
 
+## Configuration
+
+### `buildCli`
+
+Import `buildCli<T>(sources)` from `@tanaab/clikit/config`. Pass the result to [`run`](#run). The sources resolve once per invocation. List them from highest to lowest priority, ending with the named CLI definition. See [Load settings and command providers](commands.md#load-settings-and-command-providers).
+
+### `source`
+
+Each helper describes one source. Include only the ones you need.
+
+| Helper                  | Input                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `source.flags(fields?)` | `--cache`, `--no-cache`, `--cache-root <path>`, `--refresh-cache` and mapped string flags such as `{ profile: 'app.profile' }`. |
+| `source.explicit()`     | A required file when the caller supplies `--config <file>`.                                                                     |
+| `source.env(fields?)`   | Prefixed `CACHE`, `CACHE_ROOT` and declared strings such as `{ PROFILE: 'app.profile' }`.                                       |
+| `source.user()`         | Optional `config.yaml` in the configuration directory.                                                                          |
+| `source.managed()`      | Optional tool-managed `config.json` in the same directory.                                                                      |
+| `source.system()`       | Optional `/etc/<name>/config.yaml` or `%ProgramData%/<name>/config.yaml` on Windows.                                            |
+| `source.file(path)`     | A required JSON or YAML file at the given priority.                                                                             |
+
+The final definition supplies `name` and an optional `envPrefix`. Its `configDir` takes precedence over `<PREFIX>_CONFIG_DIR` when the environment source is active. The fallback is `~/.<name>`. Settings flags stop at `--`. Reserve their names in the launcher and keep command-specific options in command definitions.
+
+### `CliSource`
+
+Use a plain object or a [source helper](#source). Files can set `cache`, `cache-root`, `command-sources`, `theme`, `debug`, `auto`, `json` and product fields under `app`. Use kebab-case in files for camelCase keys declared in defaults. Omitted fields inherit. Objects merge by field and lists replace inherited lists, including when empty.
+
+On the final definition, use `paths: ['app.dataRoot']` to resolve a path relative to the declaring file. Use `keyedArrays: ['app.servers']` for records with unique string or numeric IDs. Matching records merge by field and unmatched records remain. Programmatic sources may contribute commands and providers. Duplicate routes, aliases or provider IDs fail.
+
+### `ConfigContext`
+
+Annotate a separate handler with `ConfigContext<typeof inputs, Settings>` to add `config` to [`Context`](#context). Read shared settings from `config.cli`. The first call to `config.app()` runs the final definition’s `parseApp(data)` and shares its promise for this invocation. Without a parser the merged product object passes through. Validate external values before using them. Use `config.origin('theme.primary')` to find the winning source.
+
+### `CommandProvider`
+
+Register a provider under `providers` and enable it in `commandSources`. Its `discover()` returns a command map. Its `load(path)` receives the canonical path and returns a handler or module. Check that the path is still supported and use trusted imports. Keep secrets out of descriptions, defaults and revision strings.
+
+Discovery metadata lives under `<configDir>/cache` by default. A cold run discovers immediately. After output, clikit checks each provider’s optional `revision()` string and rediscovers changed or unversioned providers. A failed refresh warns on stderr and keeps the prior catalog. Set `cache: false` to skip disk caching. Give different installations or workspaces distinct cache roots if their providers differ.
+
+### `BuiltCli`
+
+For ordinary execution, pass this object directly to `run`. For a [custom manual](../examples/codex-tools/configured-manual.ts), await `prepare(runtime?)` to obtain `cli`, `config`, the remaining `argv` and `finish`. Render the prepared `cli` and await `finish()` in a `finally` block to refresh discovery.
+
 ## Documentation
 
 ### `renderMarkdown`
@@ -205,6 +248,6 @@ Import `renderMarkdown(cli, path?)` from `@tanaab/clikit/docs`. It returns an un
 
 ### `createManifest`
 
-Import `createManifest(cli)` from `@tanaab/clikit/docs`. It accepts a [multi-command CLI](#multicli) or the same definitions with the handlers omitted, indexes aliases and returns a JSON-serializable snapshot without handler functions. Use `JSON.stringify` to write it at build time. clikit does not write files or discover packages automatically.
+Import `createManifest(cli)` from `@tanaab/clikit/docs`. It accepts a [multi-command CLI](#multicli) or the same definitions with the handlers omitted, indexes aliases and returns a JSON-serializable snapshot without handler functions. Use `JSON.stringify` to write it at build time. This helper performs no file writes or discovery.
 
 <!-- /model-template-partial -->

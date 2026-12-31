@@ -31,7 +31,7 @@ Choose a starter based on the number of commands and where they need to run.
 - **Multiple commands or operating systems** — write TypeScript in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port-command.ts) or [count items and return JSON](examples/items.ts).
 - **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
 
-Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands, aliases and help at each level. It prints a plan without changing your installation.
+Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands, aliases and help at each level. It prints a plan without changing your installation. For a CLI that loads settings or discovers optional commands, start with the [configured launcher](docs/commands.md#load-settings-and-command-providers).
 
 ## Documentation
 
