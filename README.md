@@ -26,17 +26,18 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 ## Overview
 
-Use clikit to build a single-command CLI. Choose a starter based on where the command needs to run.
+Choose a starter based on the number of commands and where they need to run.
 
-- **Multiple operating systems** — write one TypeScript command in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port-command.ts) or [count items and return JSON](examples/items.ts).
+- **Multiple commands or operating systems** — write TypeScript in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port-command.ts) or [count items and return JSON](examples/items.ts).
 - **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
 
-Multi-command support is planned for Bun.
+Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands, aliases and help at each level. It prints a plan without changing your installation.
 
 ## Documentation
 
 - [Quickstart](#quickstart)
 - [Write a command](docs/authoring.md)
+- [Build a multi-command CLI](docs/commands.md)
 - [API reference](docs/api.md)
 - [Merge in Bun, Bash and PowerShell](examples/merge/README.md)
 - [Contributing](CONTRIBUTING.md)

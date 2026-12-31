@@ -29,8 +29,12 @@ type Example = {
 
 export interface Context<O extends Options> {
   options: Values<O>;
+  /** Canonical route, excluding the executable and any alias spellings. */
+  path: readonly string[];
+  globals: Values<Options>;
   auto: boolean;
   supplied: ReadonlySet<keyof O>;
+  explicit: ReadonlySet<keyof O>;
   debug(message: string): void;
   warn(message: string): void;
   error(message: string): void;
@@ -41,6 +45,7 @@ export interface Context<O extends Options> {
 export interface Command<O extends Options, Result = string> {
   /** Internal identity only. The executable name comes from the CLI. */
   name?: string;
+  aliases?: readonly string[];
   description: Block;
   options: O;
   forms?: readonly Form<keyof O & string>[];
@@ -76,12 +81,25 @@ export interface Runtime {
   drain?(): Awaitable<void>;
 }
 
+export type LazyCommand<O extends Options, R = string> = Omit<Command<O, R>, 'run' | 'format'> & {
+  load(): Promise<Pick<Command<O, R>, 'run' | 'format'>>;
+};
+
 export function defineCommand<const O extends Options, R = string>(
   command: Command<O, R>,
-): Command<O, R> {
+): Command<O, R>;
+export function defineCommand<const O extends Options, R = string>(
+  command: LazyCommand<O, R>,
+): LazyCommand<O, R>;
+export function defineCommand<const O extends Options, R = string>(
+  command: Command<O, R> | LazyCommand<O, R>,
+) {
   return command;
 }
 
 export type Definition = Omit<Cli<Options, unknown>, 'command'> & {
   command: Omit<Command<Options, unknown>, 'run' | 'format'>;
+  children?: Readonly<Record<string, { description?: Block; aliases?: readonly string[] }>>;
+  globals?: Options;
+  path?: readonly string[];
 };

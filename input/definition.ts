@@ -1,8 +1,8 @@
 import type { Definition } from '../command.js';
 import type { Option } from './options.js';
-import { namespace } from '../runtime/routes.js';
+import { namespace } from '../runtime/namespace.js';
 
-function key(value: string) {
+export function key(value: string) {
   return value.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 }
 
@@ -28,17 +28,25 @@ export function describe(cli: Definition) {
   if (autoEnv) reserve(autoEnv);
   const shorts = new Set(['h', 'V']);
   let positional: string | undefined;
-  const options = Object.entries(command.options)
+  const globals = cli.globals ?? {};
+  for (const [name, option] of Object.entries(globals)) {
+    if (Object.hasOwn(command.options, name)) throw new Error('duplicate option: ' + name);
+    if (('positional' in option && option.positional) || minimum(option))
+      throw new Error('global options must be optional flags: ' + name);
+  }
+  if (command.json) reserve(prefix + '_JSON');
+  const options = Object.entries({ ...command.options, ...globals })
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, option]) => {
       if (
         !/^[a-z][a-z0-9-]*$/.test(name) ||
+        (command.json && name === 'no-json') ||
         ['auto', 'help', 'version', 'json', 'debug'].includes(name)
       )
         throw new Error('invalid option name: ' + name);
-      const position = option.type === 'list' && option.positional;
+      const position = 'positional' in option && option.positional;
       if (position) {
-        if (positional) throw new Error('only one positional list is supported');
+        if (positional) throw new Error('only one positional input is supported');
         positional = name;
       }
       if (
@@ -61,14 +69,24 @@ export function describe(cli: Definition) {
       const flag = '--' + name + (metavar ? ' ' + metavar : '');
       const label =
         position === 'only'
-          ? metavar + '...'
+          ? metavar + (option.type === 'list' ? '...' : '')
           : (option.short ? '-' + option.short + ', ' : '') + flag;
-      return { name, option, env, metavar, flag, label, position };
+      return {
+        name,
+        option,
+        env,
+        metavar,
+        flag,
+        label,
+        position,
+        global: Object.hasOwn(globals, name),
+      };
     });
   for (const form of command.forms ?? []) {
     const names = [...form.required, ...form.optional];
     if (
       !form.required.length ||
+      options.some((o) => minimum(o.option) > 0 && !form.required.includes(o.name)) ||
       names.length !== new Set(names).size ||
       names.some((n) => !Object.hasOwn(command.options, n))
     )
@@ -76,12 +94,22 @@ export function describe(cli: Definition) {
   }
   if (command.forms && (!command.forms.length || positional))
     throw new Error('forms require named options');
-  return { options, debug, positional, autoEnv };
+  return {
+    options,
+    debug,
+    positional,
+    autoEnv,
+    jsonEnv: command.json ? prefix + '_JSON' : undefined,
+  };
 }
 
 export type Metadata = ReturnType<typeof describe>;
 export type Field = Metadata['options'][number];
 
 export function minimum(option: Option) {
-  return option.type === 'list' ? (option.minItems ?? 0) : 0;
+  return option.type === 'list'
+    ? (option.minItems ?? 0)
+    : option.type === 'string' && option.required
+      ? 1
+      : 0;
 }

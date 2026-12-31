@@ -1,4 +1,4 @@
-import type { Cli } from '../command.js';
+import type { Cli, Definition } from '../command.js';
 import type { Options, Values } from './options.js';
 import { describe, minimum, type Field } from './definition.js';
 
@@ -34,7 +34,10 @@ function resolve(field: Field, raw: string | string[] | undefined) {
       );
     return items;
   }
-  if (Array.isArray(raw)) throw new UsageError('expected one value for ' + label);
+  if (Array.isArray(raw)) {
+    if (raw.length !== 1) throw new UsageError('expected one value for ' + label);
+    raw = raw[0];
+  }
   if (option.type === 'boolean') return raw === undefined ? option.default : flag(raw, label);
   if (option.type === 'number') {
     const value = raw === undefined ? option.default : Number(raw);
@@ -48,29 +51,32 @@ function resolve(field: Field, raw: string | string[] | undefined) {
     return value;
   }
   const value = raw ?? option.default;
-  if (option.choices && !option.choices.includes(value))
+  if (option.required && !value) throw new UsageError(label + ' is required');
+  if (value !== undefined && option.choices && !option.choices.includes(value))
     throw new UsageError('expected ' + label + ' to be one of ' + option.choices.join(', '));
   return value;
 }
 
 type Invocation<O extends Options> =
-  | { action: 'quick' | 'full' | 'version' }
+  | { action: 'quick' | 'full' | 'version'; json: boolean }
   | {
       action: 'run';
       options: Values<O>;
+      globals: Values<Options>;
       json: boolean;
       auto: boolean;
       debug?: { namespace: string; selector: string };
       supplied: Set<keyof O>;
+      explicit: Set<keyof O>;
     };
 
 export function parse<O extends Options, R>(
-  cli: Cli<O, R>,
+  cli: Cli<O, R> | (Definition & { command: { options: O } }),
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
 ): Invocation<O> {
   const { command } = cli;
-  const { options, debug, positional, autoEnv } = describe(cli);
+  const { options, debug, positional, autoEnv, jsonEnv } = describe(cli);
   const named = new Map<string, Field>();
   for (const field of options) {
     if (field.position === 'only') continue;
@@ -83,15 +89,18 @@ export function parse<O extends Options, R>(
   if (command.auto) globals.add('--auto');
   const values = new Map<string, string | string[]>();
   const paths: string[] = [];
+  const jsonValue = () => String(values.get('json') ?? (jsonEnv ? env[jsonEnv] : undefined) ?? '0');
+  // Help and version must remain available even with a malformed environment.
+  const wantsJson = () => switchValue(jsonValue()) ?? false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === '--') {
       paths.push(...argv.slice(i + 1));
       break;
     }
-    if (arg === '-h') return { action: 'quick' };
-    if (arg === '--help') return { action: 'full' };
-    if (arg === '--version' || arg === '-V') return { action: 'version' };
+    if (arg === '-h') return { action: 'quick', json: wantsJson() };
+    if (arg === '--help') return { action: 'full', json: wantsJson() };
+    if (arg === '--version' || arg === '-V') return { action: 'version', json: wantsJson() };
     if (!arg.startsWith('-') || arg === '-') {
       paths.push(arg);
       continue;
@@ -99,9 +108,20 @@ export function parse<O extends Options, R>(
     const split = arg.indexOf('=');
     const key = split < 0 ? arg : arg.slice(0, split);
     let value = split < 0 ? undefined : arg.slice(split + 1);
+    if (key === '--no-json' && command.json && value === undefined) {
+      values.set('json', '0');
+      continue;
+    }
     if (globals.has(key)) {
       values.set(key.slice(2), value ?? '1');
       continue;
+    }
+    if (key.startsWith('--no-') && !named.has(key) && value === undefined) {
+      const positive = named.get('--' + key.slice(5));
+      if (positive?.option.type === 'boolean') {
+        values.set(positive.name, '0');
+        continue;
+      }
     }
     const field = named.get(key);
     if (!field) throw new UsageError('unknown option ' + key);
@@ -131,13 +151,15 @@ export function parse<O extends Options, R>(
     values.set(positional, paths);
   }
   const supplied = new Set<string>();
+  const resolved = options.map((field) => {
+    const raw = values.get(field.name) ?? (field.env ? env[field.env] : undefined);
+    if (raw !== undefined && !field.global) supplied.add(field.name);
+    return { global: field.global, entry: [field.name, resolve(field, raw)] as const };
+  });
   const result = Object.fromEntries(
-    options.map((field) => {
-      const raw = values.get(field.name) ?? (field.env ? env[field.env] : undefined);
-      if (raw !== undefined) supplied.add(field.name);
-      return [field.name, resolve(field, raw)];
-    }),
+    resolved.filter((r) => !r.global).map((r) => r.entry),
   ) as Values<O>;
+  const globalValues = Object.fromEntries(resolved.filter((r) => r.global).map((r) => r.entry));
   if (command.forms) {
     const matches = command.forms.filter(
       (f) =>
@@ -146,7 +168,7 @@ export function parse<O extends Options, R>(
     );
     if (matches.length !== 1) throw new UsageError('expected exactly one supported invocation');
   }
-  const json = flag(String(values.get('json') ?? '0'), '--json');
+  const json = flag(jsonValue(), '--json');
   const auto = autoEnv
     ? flag(String(values.get('auto') ?? env[autoEnv] ?? '0'), '--auto') ||
       json ||
@@ -156,7 +178,9 @@ export function parse<O extends Options, R>(
   return {
     action: 'run',
     options: result,
+    globals: globalValues,
     supplied,
+    explicit: new Set(options.filter((o) => !o.global && values.has(o.name)).map((o) => o.name)),
     json,
     auto,
     debug: debug

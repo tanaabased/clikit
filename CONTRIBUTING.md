@@ -43,7 +43,7 @@ bun examples/port.ts --help
 | `bun run typecheck`                                    | Check source, scripts, examples and tests. |
 | `bun run lint`                                         | Check code and formatting.                 |
 | `shellcheck starters/items.sh examples/merge/merge.sh` | Check both Bash scripts.                   |
-| `bun run test:examples`                                | Run all three local Leia scenarios.        |
+| `bun run test:examples`                                | Run all local Leia scenarios.              |
 
 For package changes, test what a fresh project installs. The last command installs dependencies in a temporary directory and removes it on exit.
 

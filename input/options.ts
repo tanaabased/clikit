@@ -7,7 +7,12 @@ export type Option = {
   env?: boolean | string;
 } & (
   | { type: 'boolean'; default: boolean }
-  | { type: 'string'; default: string; metavar?: string; choices?: readonly string[] }
+  | ({
+      type: 'string';
+      metavar?: string;
+      choices?: readonly string[];
+      positional?: true | 'only';
+    } & ({ required: true; default?: never } | { required?: false; default?: string }))
   | { type: 'number'; default: number; metavar?: string; min?: number; max?: number }
   | {
       type: 'list';
@@ -20,5 +25,9 @@ export type Option = {
 
 export type Options = Record<string, Option>;
 export type Values<O extends Options> = {
-  readonly [K in keyof O]: Extract<Option, { type: O[K]['type'] }>['default'];
+  readonly [K in keyof O]: O[K] extends { type: 'string' }
+    ? O[K] extends { required: true } | { default: string }
+      ? string
+      : string | undefined
+    : Extract<Option, { type: O[K]['type'] }>['default'];
 };

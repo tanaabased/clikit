@@ -1,4 +1,5 @@
 import { stripVTControlCharacters as plain } from 'node:util';
+import { select, type Source } from '../runtime/routes.js';
 import type { Definition, Block } from '../command.js';
 import { describe, minimum, type Field } from '../input/definition.js';
 import { fence, indent, markdownBlock, palette, renderBlock, type Display } from './terminal.js';
@@ -16,10 +17,11 @@ function optionRow({ label, option, env, position }: Field): Row {
         ? 'on'
         : 'off'
       : String(option.default);
-  const visible = !list || option.default.length > 0;
+  const visible = option.default !== undefined && (!list || option.default.length > 0);
   const facts = [option.description.replace(/\.$/, '') + '.'];
   if (visible) facts.push('defaults to ' + code(fallback) + '.');
-  if (minimum(option)) facts.push('requires at least ' + minimum(option) + ' values.');
+  if (option.type === 'string' && option.required) facts.push('required.');
+  if (list && minimum(option)) facts.push('requires at least ' + minimum(option) + ' values.');
   if (env) facts.push('overrides ' + code(env) + '.');
   if (option.type === 'string' && option.choices)
     facts.push('choices: ' + option.choices.map(code).join(', ') + '.');
@@ -31,7 +33,10 @@ function optionRow({ label, option, env, position }: Field): Row {
   if (option.help !== undefined) body.push(option.help);
   return {
     label,
-    summary: option.description + (list && position !== 'only' ? ' (repeatable)' : ''),
+    summary:
+      option.description +
+      (option.type === 'string' && option.required ? ' (required)' : '') +
+      (list && position !== 'only' ? ' (repeatable)' : ''),
     hint:
       visible && !(option.type === 'boolean' && !option.default)
         ? '[default: ' + fallback + ']'
@@ -41,8 +46,19 @@ function optionRow({ label, option, env, position }: Field): Row {
 }
 
 function reference(cli: Definition) {
-  const { debug, options, autoEnv } = describe(cli);
-  const globals: Row[] = [];
+  const { debug, options, autoEnv, jsonEnv } = describe(cli);
+  const globals: Row[] = options.filter((o) => o.global).map(optionRow);
+  const children: Row[] = Object.entries(cli.children ?? {}).map(([name, child]) => {
+    const description = child.description ?? '';
+    return {
+      label: [name, ...(child.aliases ?? [])].join(', '),
+      summary: renderBlock(description, {}).split('\n')[0]!.replace(/\.$/, ''),
+      body: [
+        description,
+        'use ' + code(cli.name + ' ' + name + ' -h') + ' for quick usage.',
+      ].filter(Boolean),
+    };
+  });
   const env = new Map<string, Block[]>([
     ['FORCE_COLOR', ['set to `1` to enable color when redirected.']],
     ['NO_COLOR', ['set a nonempty value to disable styling, even with `FORCE_COLOR`.']],
@@ -77,33 +93,43 @@ function reference(cli: Definition) {
     'show quick / full help',
     'use `-h` for quick usage or `--help` for the full reference.',
   );
-  if (cli.command.json)
-    add('--json', 'print JSON', 'write one JSON value to stdout. defaults to off.');
+  if (jsonEnv) {
+    add(
+      '--json, --no-json',
+      'enable or disable JSON output',
+      'write one JSON value to stdout. overrides ' + code(jsonEnv) + '. defaults to off.',
+    );
+    env.set(jsonEnv, ['enable JSON output by default.']);
+  }
   add('-V, --version', 'show the version', 'print the version and exit.');
   for (const [key, value] of Object.entries(cli.command.environment ?? {}))
     env.set(key, [...(env.get(key) ?? []), value]);
   const environment = [...env].sort(([a], [b]) => a.localeCompare(b));
   return {
+    children,
     args: options.filter((o) => o.position === 'only').map(optionRow),
-    local: options.filter((o) => o.position !== 'only').map(optionRow),
+    local: options.filter((o) => !o.global && o.position !== 'only').map(optionRow),
     globals,
     environment,
   };
 }
 
 export function renderHelp(
-  cli: Definition,
+  root: Source,
   view: 'quick' | 'full' = 'quick',
-  settings: Display = {},
+  settings: Display & { path?: readonly string[] } = {},
 ) {
-  const display = { ...settings, theme: settings.theme ?? cli.theme };
+  const { path, ...options } = settings;
+  const cli = select(root, path);
+  const display = { ...options, theme: settings.theme ?? cli.theme };
   const style = palette(display);
   const { command } = cli;
   if (view === 'full' && command.fullHelp !== undefined)
     return renderBlock(command.fullHelp, display);
   if (view === 'full') return fullReference(cli, display);
-  const { args, local, globals } = reference(cli);
-  const width = Math.max(...[...args, ...local, ...globals].map((r) => r.label.length)) + 3;
+  const { args, local, globals, children } = reference(cli);
+  const width =
+    Math.max(...[...children, ...args, ...local, ...globals].map((r) => r.label.length)) + 3;
   const table = (rows: Row[]) =>
     rows
       .map(
@@ -117,6 +143,7 @@ export function renderHelp(
       .join('\n');
   return [
     renderUsage(cli, 'quick', display),
+    children.length ? style.action('COMMANDS:') + '\n' + table(children) : '',
     args.length ? style.action('ARGUMENTS:') + '\n' + table(args) : '',
     style.action('OPTIONS:') + '\n' + [table(local), table(globals)].filter(Boolean).join('\n\n'),
   ]
@@ -127,7 +154,7 @@ export function renderHelp(
 // Use the same group order, option facts and examples for the terminal and manual.
 export function fullReference(cli: Definition, display?: Display) {
   const { command } = cli;
-  const { args, local, globals, environment } = reference(cli);
+  const { args, local, globals, environment, children } = reference(cli);
   const style = palette(display ?? {});
   const heading = (label: string) =>
     display ? style.action(label.toUpperCase() + ':') : '## ' + label;
@@ -140,8 +167,11 @@ export function fullReference(cli: Definition, display?: Display) {
   const parts = display
     ? [renderUsage(cli, 'full', display)]
     : ['# ' + code(cli.name), heading('Usage'), manualUsage(cli)];
-  parts.push(heading('Description'), body(command.description));
-  for (const group of [args, local, globals]) {
+  if (command.description) parts.push(heading('Description'), body(command.description));
+  if (cli.path?.length && command.aliases?.length)
+    parts.push(heading('Aliases'), body(command.aliases.map(code).join(', ')));
+  for (const group of [children, args, local, globals]) {
+    if (group === children && children.length) parts.push(heading('Commands'));
     if (group === args && args.length) parts.push(heading('Arguments'));
     if (group === local) parts.push(heading('Options'));
     for (const row of group) parts.push(title(row.label), ...row.body.map(body));

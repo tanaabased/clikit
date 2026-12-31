@@ -29,7 +29,7 @@ try {
   assert.equal(manifest.version, version);
   const program = `
     import { defineCommand, renderHelp, run } from '@tanaab/clikit';
-    import { renderMarkdown } from '@tanaab/clikit/docs';
+    import { createManifest, renderMarkdown } from '@tanaab/clikit/docs';
     const command = defineCommand({
       name: 'internal', description: 'check the selected port', json: true,
       options: {port: {type:'number', default:8080, env:true, description:'select a port'}},
@@ -41,11 +41,27 @@ try {
       if (!text.includes('8080') || text.includes('check internal')) throw new Error(text);
     }
     if (!renderMarkdown(cli).includes('CHECK_PORT')) throw new Error('missing variable');
+    const tree = { name:'tool', commands:{ network:{ commands:{ check:command } } } };
+    const manifest = createManifest(tree);
+    if (!renderMarkdown(manifest, ['network','check']).includes('TOOL_PORT')) throw new Error('missing route');
+    let out = '';
+    const cached = { ...manifest, load: () => import('./handler.mts') };
+    if (await run(cached, {argv:['network','check','--json'],env:{},stdout:s=>{out+=s}}) || out !== '8081\\n')
+      throw new Error('cached dispatch failed: ' + out);
     if (await run(cli, {env:{CHECK_PORT:'8000'}})) throw new Error('check failed');
   `;
   writeFileSync(
     resolve(cwd, 'package.json'),
     JSON.stringify({ name: 'consumer', version: '1.2.3' }),
+  );
+  writeFileSync(
+    resolve(cwd, 'handler.mts'),
+    `
+    import type { Context } from '@tanaab/clikit';
+    export function run({options}:Context<{port:{type:'number',default:8080,description:'select a port'}}>){
+      return options.port + 1;
+    }
+  `,
   );
   writeFileSync(resolve(cwd, 'check.mts'), program);
   execFileSync(
@@ -53,6 +69,7 @@ try {
     [
       '--ignoreConfig',
       '--strict',
+      '--allowImportingTsExtensions',
       '--noEmit',
       '--module',
       'NodeNext',

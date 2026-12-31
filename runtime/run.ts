@@ -1,6 +1,7 @@
 import { stripVTControlCharacters as plain } from 'node:util';
 
-import type { Cli, Context, Runtime } from '../command.js';
+import { route, RouteError, type MultiCli, type CachedCli } from './routes.js';
+import type { Cli, Context, Runtime, Definition, Command, LazyCommand } from '../command.js';
 import type { Options } from '../input/options.js';
 import { renderHelp } from '../help/help.js';
 import { parse, switchValue, UsageError } from '../input/parse.js';
@@ -42,17 +43,23 @@ function writer(stream: NodeJS.WriteStream) {
     );
 }
 
-export async function run<O extends Options, R>(
-  cli: Cli<O, R>,
+export function run<const O extends Options, R>(cli: Cli<O, R>, runtime?: Runtime): Promise<number>;
+export function run<const O extends Options, R>(
+  cli: Omit<Cli<O, R>, 'command'> & { command: LazyCommand<O, R> },
+  runtime?: Runtime,
+): Promise<number>;
+export function run(cli: MultiCli | CachedCli, runtime?: Runtime): Promise<number>;
+export async function run(
+  root: Definition | MultiCli | CachedCli,
   runtime: Runtime = {},
 ): Promise<number> {
-  const { command } = cli;
+  let selected: Definition | undefined;
   const env = runtime.env ?? process.env;
   const stdout = runtime.stdout ?? writer(process.stdout);
   const stderr = runtime.stderr ?? writer(process.stderr);
   const color = (tty: boolean) => !env.NO_COLOR && (env.FORCE_COLOR === '1' || tty);
   const display = {
-    theme: cli.theme,
+    theme: root.theme,
     color: color(!runtime.stdout && !!process.stdout.isTTY),
     width: process.stdout.columns || 80,
   };
@@ -68,20 +75,30 @@ export async function run<O extends Options, R>(
       });
   }
   try {
-    const diagnostics = palette({ theme: cli.theme, color: errColor });
-    const input = parse(cli, runtime.argv ?? process.argv.slice(2), env);
+    const diagnostics = palette({ theme: root.theme, color: errColor });
+    const { cli, argv } = route(root, runtime.argv ?? process.argv.slice(2));
+    selected = cli;
+    const input = parse(cli, argv, env);
     if (input.action === 'version') {
-      await stdout(displayVersion(cli.version, runtime.entrypoint) + '\n');
+      const version = displayVersion(cli.version, runtime.entrypoint);
+      await stdout((input.json ? JSON.stringify({ version }) : version) + '\n');
     } else if (input.action !== 'run') {
-      const text = renderHelp(cli, input.action, display);
+      const help = renderHelp(cli, input.action, {
+        ...display,
+        color: display.color && !input.json,
+      });
+      const text = input.json ? JSON.stringify({ help }) : help;
       await stdout(text.endsWith('\n') ? text : text + '\n');
     } else {
       const { debug } = input;
       const trace = debug && enabled(debug.namespace, debug.selector);
       const interactive = runtime.interactive ?? (process.stdin.isTTY && process.stderr.isTTY);
-      const context: Context<O> = {
+      const context: Context<Options> = {
+        path: cli.path ?? [],
+        globals: input.globals,
         options: input.options,
         supplied: input.supplied,
+        explicit: input.explicit,
         auto: input.auto || !interactive,
         style: palette({ ...display, color: display.color && !input.json }),
         debug(message) {
@@ -97,6 +114,13 @@ export async function run<O extends Options, R>(
           throw new Failure(message, Number.isInteger(code) && code > 0 && code <= 255 ? code : 1);
         },
       };
+      // The selected definition and its parsed values always travel together.
+      type Handler = Pick<Command<Options, unknown>, 'run' | 'format'>;
+      const leaf = cli.command as typeof cli.command & Handler & { load?: () => Promise<Handler> };
+      const command =
+        'schema' in root ? await root.load(context.path) : leaf.load ? await leaf.load() : leaf;
+      if (typeof command?.run !== 'function')
+        throw new Error('expected a run handler for ' + cli.name);
       const result = await command.run(context);
       if (result !== undefined) {
         const text = input.json
@@ -124,12 +148,13 @@ export async function run<O extends Options, R>(
     }
     let label = 'error';
     try {
-      label = palette({ theme: cli.theme, color: errColor }).error(label);
+      label = palette({ theme: root.theme, color: errColor }).error(label);
     } catch {
       /* Invalid palette. */
     }
     line(label + ': ' + message);
-    if (error instanceof UsageError) {
+    const cli = error instanceof RouteError ? error.scope : selected;
+    if (cli && error instanceof UsageError) {
       try {
         line(
           '\n' +

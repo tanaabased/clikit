@@ -8,7 +8,7 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 
 ## Scope
 
-The clikit package owns the single-command library and shell starters. Callers own their handlers, side effects and exit codes.
+The clikit package owns the TypeScript CLI library and shell starters. Callers own their handlers, side effects and exit codes.
 
 Use the ignored `.temp/` directory for experiments.
 
@@ -43,8 +43,8 @@ If no guide covers the change, follow the repository's written instructions. Whe
 
 Use [Tanaab’s documentation style](https://github.com/tanaabased/canon/blob/main/standards/documentation.md#style) for published prose, regardless of the author’s personal or agent voice. Use sentence case for headings, instructions, example introductions and API descriptions. Address the reader directly. Keep `clikit` lowercase and preserve identifiers, commands and captured output. Terminal help and diagnostics follow the CLI guide’s lowercase convention.
 
-Keep the first runnable example in [README.md](README.md), the walkthrough in [Write a single-command CLI](docs/authoring.md), the public contract in the [API reference](docs/api.md) and checkout instructions in [CONTRIBUTING.md](CONTRIBUTING.md). Update only the pages affected by a change in how readers use the project.
+Keep the first runnable example in [README.md](README.md), the walkthroughs in [Write a single-command CLI](docs/authoring.md) and [Build a multi-command CLI](docs/commands.md), the public contract in the [API reference](docs/api.md) and checkout instructions in [CONTRIBUTING.md](CONTRIBUTING.md). Update only the pages affected by a change in how readers use the project.
 
 ## Validation
 
-Run the affected spec first. The Merge, endpoint and items scenarios are safe to run locally with `bun run test:examples`. For shipped changes, build and [test the tarball](CONTRIBUTING.md#testing). Never stage or publish a release as a test.
+Run the affected spec first. The Codex Tools, Merge, endpoint and items scenarios are safe to run locally with `bun run test:examples`. For shipped changes, build and [test the tarball](CONTRIBUTING.md#testing). Never stage or publish a release as a test.
