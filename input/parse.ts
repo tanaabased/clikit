@@ -21,7 +21,6 @@ export function errorJson(
   for (const arg of argv) {
     if (arg === '--') break;
     if (arg === '--json') value = '1';
-    else if (arg === '--no-json') value = '0';
     else if (arg.startsWith('--json=')) value = arg.slice('--json='.length);
   }
   return switchValue(value ?? '') ?? false;
@@ -134,20 +133,9 @@ export function parse<O extends Options, R>(
     const split = arg.indexOf('=');
     const key = split < 0 ? arg : arg.slice(0, split);
     let value = split < 0 ? undefined : arg.slice(split + 1);
-    if (key === '--no-json' && command.json && value === undefined) {
-      values.set('json', '0');
-      continue;
-    }
     if (globals.has(key)) {
       values.set(key.slice(2), value ?? '1');
       continue;
-    }
-    if (key.startsWith('--no-') && !named.has(key) && value === undefined) {
-      const positive = named.get('--' + key.slice(5));
-      if (positive?.option.type === 'boolean') {
-        values.set(positive.name, '0');
-        continue;
-      }
     }
     const field = named.get(key);
     if (!field) throw new UsageError('unknown option ' + key);

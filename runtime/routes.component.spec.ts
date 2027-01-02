@@ -154,10 +154,43 @@ describe('command routing', () => {
     }
     const env = { MY_APP_JSON: '1' };
     assert.equal(JSON.parse((await invoke(cli, ['missing'], env)).out).ok, false);
-    assert.equal((await invoke(cli, ['--json', 'missing', '--no-json'], env)).out, '');
+    assert.equal((await invoke(cli, ['--json', 'missing', '--json=false'], env)).out, '');
     assert.equal((await invoke(cli, ['missing', '--', '--json'])).out, '');
     assert.equal((await invoke({ ...cli, json: false }, ['--json', 'missing'], env)).out, '');
     assert.deepEqual(loaded, []);
+  });
+  it('should accept only declared switches around routes', async () => {
+    const { cli, loaded } = fixture();
+    const tool = {
+      ...cli,
+      globals: {
+        ...cli.globals,
+        force: { type: 'boolean', description: 'force', default: false } as const,
+      },
+    };
+    for (const flag of ['--no-json', '--no-force']) {
+      for (const args of [
+        [flag, 'fs', 'cp'],
+        ['fs', 'cp', flag],
+      ]) {
+        assert.match((await invoke(tool, [...args, '--dest=out'])).err, /unknown option/);
+      }
+    }
+    assert.deepEqual(loaded, []);
+    for (const value of [true, false]) {
+      const flag = '--force=' + value;
+      for (const args of [
+        [flag, 'fs', 'cp'],
+        ['fs', 'cp', flag],
+      ]) {
+        const result = await invoke(tool, [...args, '--dest=out', '--json=true']);
+        assert.equal(JSON.parse(result.out).globals.force, value);
+      }
+    }
+    for (const help of [renderHelp(cli, 'quick'), renderHelp(cli, 'full'), renderMarkdown(cli)]) {
+      assert.match(help, /--json=false/);
+      assert.doesNotMatch(help, /--no-json/);
+    }
   });
   it('should scope diagnostics and parse globals on either side of nested routes', async () => {
     const { cli, loaded } = fixture();
@@ -181,8 +214,12 @@ describe('command routing', () => {
       assert.equal(result.err, 'debug my-app:files:copy: selected out\n');
     }
     assert.equal(
-      (await invoke(cli, ['--no-json', 'fs', 'cp'], { MY_APP_DEST: 'inherited', MY_APP_JSON: '1' }))
-        .out,
+      (
+        await invoke(cli, ['--json=false', 'fs', 'cp'], {
+          MY_APP_DEST: 'inherited',
+          MY_APP_JSON: '1',
+        })
+      ).out,
       'inherited\n',
     );
     assert.deepEqual(loaded, ['copy', 'copy', 'copy', 'copy']);

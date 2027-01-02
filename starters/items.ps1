@@ -53,7 +53,7 @@ $(tp 'OPTIONS:')
   $(bold '-Auto')              use defaults without prompting
   $(bold '-Force')             keep duplicate items
   $(bold '-Item <String[]>')   supply an array of items
-  $(bold '-Json')              print JSON
+  $(bold '-Json')              print JSON; use $(dim '-Json:$false') for text
 
   $(bold '-Debug')             show native diagnostics
   $(bold '-Usage / -Help')     show quick / full help

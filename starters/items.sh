@@ -56,7 +56,7 @@ ${tty_tp}OPTIONS:${tty_reset}
   ${tty_bold}--auto${tty_reset}           use defaults without prompting
   ${tty_bold}--force${tty_reset}          keep duplicate items
   ${tty_bold}--item <value>${tty_reset}   add an item (repeatable)
-  ${tty_bold}--json${tty_reset}           print JSON
+  ${tty_bold}--json${tty_reset}           print JSON; use ${tty_dim}--json=false${tty_reset} for text
 
   ${tty_bold}--debug${tty_reset}          send diagnostics to stderr
   ${tty_bold}-h / --help${tty_reset}      show quick / full help
@@ -98,7 +98,7 @@ ${tty_tp}OPTIONS:${tty_reset}
   ${tty_bold}--json${tty_reset}
 
   print the count as JSON without prompting. overrides ${tty_dim}TANAAB_JSON${tty_reset}.
-  use ${tty_dim}--no-json${tty_reset} to restore text output. defaults to off.
+  use ${tty_dim}--json=false${tty_reset} to restore text output. defaults to off.
 
   ${tty_bold}--debug${tty_reset}
 
@@ -160,7 +160,6 @@ while (( $# )); do
     --version) show_version; exit 0 ;;
     --auto) auto=1 ;;
     --json) json=1 ;;
-    --no-json) json=0 ;;
     --json=*) json="${1#*=}" ;;
     --auto=*) auto="${1#*=}" ;;
     --force) force=1 ;;

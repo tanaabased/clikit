@@ -156,7 +156,7 @@ Version detection starts at the entrypoint. In a checkout, it runs `git describe
 | `name`         | Internal identity. The CLI owns the public name.                                                                                                                                                   |
 | `forward`      | Set to `true` to collect arguments after `--` in `context.forwarded`. Use `'required'` to require at least one. See [Forward arguments](commands.md#forward-arguments).                            |
 | `aliases`      | Alternate spellings for a command in a [tree](#commandtree).                                                                                                                                       |
-| `json`         | Enable `--json` and `--no-json`. These override `<PREFIX>_JSON`. JSON skips `format`. Pass `--json` before help or version for a JSON envelope.                                                    |
+| `json`         | Use `--json` or `--json=false` to override `<PREFIX>_JSON`. JSON skips `format`. Pass `--json` before help or version for a JSON envelope.                                                         |
 | `auto`         | Set to `true` to enable `--auto` for commands that prompt.                                                                                                                                         |
 | `forms`        | Declare distinct operations with `outcome`, `required` and `optional` option keys. Forms require named inputs. One form must match the supplied named inputs. Defaults alone do not select a form. |
 | `usage`        | Replace the `quick` or `full` synopsis without changing parsing.                                                                                                                                   |
@@ -167,7 +167,7 @@ Version detection starts at the entrypoint. In a checkout, it runs `git describe
 
 ### `Options`
 
-`Record<string, Option>` maps each lowercase key to its definition. Use hyphens between words. The key `dry-run` creates `--dry-run`. The names `auto`, `debug`, `help`, `json` and `version` are reserved. Enabling JSON also reserves `no-json`.
+`Record<string, Option>` maps each lowercase key to its definition. Use hyphens between words. The key `dry-run` creates `--dry-run`. The names `auto`, `debug`, `help`, `json` and `version` are reserved.
 
 ### `Option`
 
@@ -183,6 +183,14 @@ Each option needs a `type` and a short `description`. Provide a matching `defaul
 One string or list may be positional. Set `positional: true` for bare arguments or flags. Lists allow repeats. Mixing them fails. Use `positional: 'only'` for bare arguments without a flag or short alias. Omit it for flags only.
 
 Explicit input takes precedence over the environment, then the default. Use `env: true` for an inferred name such as `MY_TOOL_DRY_RUN`, a string for an exact name or omit the field to skip lookup. Environment lists split on commas, trim whitespace and discard empty entries. Supplied values replace the entire list.
+
+#### Boolean options
+
+Omit switches to keep inherited settings from environment variables, configuration or defaults. Bare switches mean `true`. With `TOOL_JSON=1`, `tool` prints JSON, as do `tool --json` and `tool --json=true`. Run `tool --json=false` for text just once. In PowerShell, use `-Json:$false`.
+
+When upgrading, replace `--no-json` with `--json=false` and generated negatives such as `--no-force` with `--force=false`. Check wrapper allowlists before rollout. clikit rejects undeclared switches before calling your handler.
+
+Choose negative names only for distinct actions. For example, `--no-cache` and `--no-cache=true` bypass cache reads and writes. `--no-cache=false` cancels that bypass without enabling disabled caching. clikit never generates `--no-no-cache`.
 
 ### `Values`
 

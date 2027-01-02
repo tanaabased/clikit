@@ -89,6 +89,8 @@ forms: [
 ],
 ```
 
+See [Boolean options](api.md#boolean-options) for inherited defaults and one-run overrides such as `--json=false`.
+
 ## Write the help
 
 Keep the option’s `description` short enough for a single row in `-h`. Use `help` for the explanation that appears after the default, range or environment mapping in `--help`. For example, Merge imports [the array strategy notes](../examples/merge/arrays.md) as text.

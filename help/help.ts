@@ -109,9 +109,11 @@ function reference(cli: Definition) {
   );
   if (jsonEnv) {
     add(
-      '--json, --no-json',
-      'enable or disable JSON output',
-      'write one JSON value to stdout. overrides ' + code(jsonEnv) + '. defaults to off.',
+      '--json',
+      'print JSON; use `--json=false` for text',
+      'write one JSON value to stdout. use `--json=false` for text. overrides ' +
+        code(jsonEnv) +
+        '. defaults to off.',
     );
     env.set(jsonEnv, ['enable JSON output by default.']);
   }

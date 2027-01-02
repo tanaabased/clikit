@@ -30,7 +30,7 @@ pwsh -NoProfile -File ../../dist/starters/items.ps1 | jq -e '. == {"count":2}'
 
 # should let callers restore text output for one invocation
 export TANAAB_JSON=1 TANAAB_ITEM=one NO_COLOR=1
-bun ../items.ts --no-json | grep -Fx 'collected 1'
-../../dist/starters/items.sh --no-json | grep -Fx 'collected 1'
+bun ../items.ts --json=false | grep -Fx 'collected 1'
+../../dist/starters/items.sh --json=false | grep -Fx 'collected 1'
 pwsh -NoProfile -File ../../dist/starters/items.ps1 '-Json:$false' | grep -Fx 'collected 1'
 ```

@@ -120,15 +120,10 @@ export function route(root: Source, args: readonly string[]) {
   const flags = new Map<string, boolean>();
   for (const f of describe(scoped(root, root, [])).options) {
     flags.set('--' + f.name, f.option.type !== 'boolean');
-    if (f.option.type === 'boolean' && !Object.hasOwn(root.globals ?? {}, 'no-' + f.name))
-      flags.set('--no-' + f.name, false);
     if (f.option.short) flags.set('-' + f.option.short, f.option.type !== 'boolean');
   }
   if (root.debug !== false) flags.set('--debug', false);
-  if (root.json) {
-    flags.set('--json', false);
-    flags.set('--no-json', false);
-  }
+  if (root.json) flags.set('--json', false);
   if (root.auto) flags.set('--auto', false);
   let i = 0;
   let names = index(root, root, path);
