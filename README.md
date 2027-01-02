@@ -19,14 +19,13 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 </p>
 
 <p align="center">
-  <a href="https://github.com/tanaabased/clikit/tree/main"><img src="https://img.shields.io/badge/DEV-main-blue" alt="clikit development branch" /></a>
+  <a href="https://github.com/tanaabased/clikit/releases/latest"><img src="https://img.shields.io/github/v/release/tanaabased/clikit?label=STABLE&amp;color=blue" alt="Latest stable clikit release" /></a>
+  <a href="https://github.com/tanaabased/clikit/releases"><img src="https://img.shields.io/npm/v/@tanaab/clikit/edge?color=blue&amp;label=EDGE" alt="clikit edge version on npm" /></a>
   <a href="https://github.com/tanaabased/clikit/actions/workflows/pr-examples-tests.yml?query=event%3Apull_request"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/clikit/pr-examples-tests.yml?event=pull_request&amp;label=LEIA" alt="clikit examples tested with Leia" /></a>
 </p>
 
 <p align="center">
-  <a href="#usage"><img src="https://img.shields.io/badge/TYPESCRIPT-Bun%20%2B%20Node.js-6f42c1" alt="TypeScript library for Bun and Node.js" /></a>
-  <a href="starters/items.sh"><img src="https://img.shields.io/badge/STARTER-Bash-6f42c1" alt="Bash starter" /></a>
-  <a href="starters/items.ps1"><img src="https://img.shields.io/badge/STARTER-PowerShell-6f42c1" alt="PowerShell starter" /></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/NPM-library-6f42c1" alt="Install the clikit library from npm" /></a>
 </p>
 
 ## Overview
@@ -81,7 +80,7 @@ bun examples/codex-tools/codex-tools.ts cloud verify --help
 
 ## Installation
 
-For a TypeScript project, install the 0.1 release line with Bun or npm. If the registry only lists `0.0.0-stage`, use the [checkout instructions](CONTRIBUTING.md#install) to try the examples.
+For a TypeScript project, install [`@tanaab/clikit`](https://www.npmjs.com/package/@tanaab/clikit) with Bun or npm. To run the examples from source, follow the [checkout instructions](CONTRIBUTING.md#install).
 
 ```sh
 bun add "@tanaab/clikit@^0.1.0"
