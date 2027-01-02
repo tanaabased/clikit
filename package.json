@@ -1,6 +1,6 @@
 {
   "name": "@tanaab/clikit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "A kit for building consistent CLIs with typed options, generated help and lazy command loading for Bun and Node.js, plus Bash and PowerShell starters.",
   "exports": {
