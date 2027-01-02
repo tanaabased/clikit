@@ -218,7 +218,9 @@ When streaming, choose text or JSON Lines and return no result. If `json` is tru
 
 Pass a message string or an object to `warn`, `error` or `fail`. Only `message` is required. Use `reason` for the cause, `impact` for what changes, `steps` for ordered recovery instructions and `link` for further help. Include only information safe to display.
 
-The [Codex Tools preview](../examples/codex-tools/plan.ts) warns before a sync and calls `fail(problem, 2)` for conflicting sources. Both print to stderr. A warning leaves the exit status alone. With `--json`, a handler failure also writes one object to stdout with `ok: false`, `status: 'error'`, `error` (the message), `exitCode` and any optional fields. Errors before argument parsing completes go to stderr only.
+The [Codex Tools preview](../examples/codex-tools/plan.ts) warns before a sync and calls `fail(problem, 2)` for conflicting sources. Both print to stderr. A warning leaves the exit status alone.
+
+In JSON mode, failures before output starts also write one object to stdout with `ok: false`, `status: 'error'`, `error` (the message), `exitCode` and any optional fields. Set `json: true` on the root definition to cover settings errors and unknown commands. A command can enable JSON for its own argument and handler errors. Flags after `--` never select the output format.
 
 ### `Runtime`
 
@@ -339,9 +341,9 @@ Each helper describes one source. Include only the ones you need.
 | `source.system()`       | Optional `/etc/<name>/config.yaml` or `%ProgramData%/<name>/config.yaml` on Windows.      |
 | `source.file(path)`     | A required JSON or YAML file at the given priority.                                       |
 
-Enabled settings flags appear in full help and the generated manual. Only the mappings you declare create flags such as `--profile`.
+Full help and the generated manual list the source priority, environment mappings and enabled settings flags. Only the mappings you declare create flags such as `--profile`.
 
-The final definition supplies `name` and an optional `envPrefix`. Its `configDir` takes precedence over `<PREFIX>_CONFIG_DIR` when the environment source is active. The fallback is `~/.<name>`. Settings flags stop at `--`. Reserve their names in the launcher and keep command-specific options in command definitions.
+The final definition supplies `name` and an optional `envPrefix`. Its `configDir` takes precedence over `<PREFIX>_CONFIG_DIR` when the environment source is active. The fallback is `~/.<name>`. Settings flags stop at `--`. A global or command option that accepts the same flag fails validation. A positional-only argument can still share its name.
 
 ### `CliSource`
 
@@ -362,5 +364,7 @@ Discovery metadata lives under `<configDir>/cache` by default. Set `cacheRoot` i
 ### `BuiltCli`
 
 For ordinary execution, pass this object directly to `run`. For a [custom manual](../examples/codex-tools/configured-manual.ts), await `prepare(runtime?)` to obtain `cli`, `config`, the remaining `argv` and `finish`. Render the prepared `cli` and await `finish()` in a `finally` block to refresh discovery.
+
+The root `--version` skips settings and discovery. If either fails, `run` can still show built-in help with a warning on stderr. Command execution and `prepare()` still fail. To inspect the static command tree alone, `buildCli` provides `builtins(runtime)`, which returns `cli` and the remaining `argv`.
 
 <!-- /model-template-partial -->

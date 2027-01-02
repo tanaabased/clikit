@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Options } from '../input/options.js';
-import type { CommandManifest } from '../runtime/routes.js';
+import type { CommandManifest, Catalog } from '../runtime/routes.js';
 import type { CommandProvider, Settings } from './types.js';
 import { createManifest } from '../help/manifest.js';
 
@@ -71,10 +70,15 @@ export async function catalog(
   settings: Settings,
   providers: Map<string, CommandProvider>,
   scope: string,
-  globals?: Options,
+  { globals, configuration }: Pick<Catalog, 'globals' | 'configuration'>,
 ) {
   const { commandSources: ids, name, version, cache, cacheRoot } = settings;
-  const file = join(cacheRoot, hash(JSON.stringify([1, name, version, scope, ids])) + '.json');
+  // The same provider must be revalidated when the launcher reserves new flags.
+  const flags = [Object.keys(globals ?? {}), Object.keys(configuration ?? {})];
+  const file = join(
+    cacheRoot,
+    hash(JSON.stringify([1, name, version, scope, ids, flags])) + '.json',
+  );
   const active = cache && ids.length > 0;
   for (const id of ids) if (!providers.has(id)) throw new Error('unknown command provider: ' + id);
   async function discover(before?: Entry[]) {
@@ -91,6 +95,7 @@ export async function catalog(
           return { id, revision, catalog: { commands: {}, routes: { '': {} } } };
         const manifest = createManifest({
           globals,
+          configuration,
           envPrefix: settings.envPrefix,
           name,
           commands,

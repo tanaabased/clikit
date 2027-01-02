@@ -43,6 +43,15 @@ bun configured.ts --no-cache cloud verify --help | diff - <(bun configured.ts cl
 # should document the optional settings file in full help
 bun configured.ts --help | grep -F -- '--config <file>'
 
+# should show built-in commands when the settings file is missing
+bun configured.ts --config missing.yaml --json -h | jq -e '.help | contains("status") and (contains("cloud") | not)'
+
+# should return one JSON error for a missing Cloud argument
+code=0
+report="$(bun configured.ts cloud verify --json)" || code=$?
+test "$code" -eq 1
+jq -se 'length == 1 and .[0].exitCode == 1 and .[0].error == "--package is required"' <<< "$report"
+
 # should keep the CLI settings file separate from the positional Cloud config
 bun configured.ts --config preview.yaml cloud verify build.yaml --package ./pkg --json |
   jq -e '.command == "cloud verify" and .values.config == "build.yaml"'
@@ -51,6 +60,7 @@ bun configured.ts --config preview.yaml cloud verify build.yaml --package ./pkg 
 manual="$(bun configured-manual.ts cloud verify)"
 grep -F 'verify skills in an extracted release' <<< "$manual"
 grep -F -- '--no-cache' <<< "$manual"
+grep -F 'CODEX_TOOLS_PROFILE' <<< "$manual"
 
 # should list the alias alongside its command
 ./codex-tools.ts | grep -F 'status (doctor)'

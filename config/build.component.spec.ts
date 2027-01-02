@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run, type Options } from '../index.js';
+import { renderMarkdown } from '../docs.js';
 import {
   buildCli,
   source,
@@ -172,6 +173,76 @@ app:
       assert.match(result.err, pattern);
     }
   });
+  it('should show built-in help on settings errors without ever running against defaults', async () => {
+    const cli = buildCli([source.explicit(), { ...defaults, version: '1.2.3', json: true }]);
+    for (const path of [join(dir, 'missing.yaml'), file('broken.yaml', 'app: [private-value')]) {
+      const args = ['--config', path, '--json'];
+      const version = await invoke(cli, [...args, '--version']);
+      assert.deepEqual(version, { status: 0, out: '{"version":"v1.2.3"}\n', err: '' });
+      for (const request of [['-h'], ['status', '--help']]) {
+        const result = await invoke(cli, [...args, ...request]);
+        assert.equal(result.status, 0, result.err);
+        assert.match(JSON.parse(result.out).help, /show settings/);
+        assert.match(result.err, /warning: .*built-in/);
+        assert.doesNotMatch(result.err, /private-value/);
+      }
+      const failure = await invoke(cli, [...args, 'status', '--', '--help', '--version']);
+      assert.equal(failure.status, 1);
+      assert.equal(JSON.parse(failure.out).exitCode, 1);
+      assert.doesNotMatch(failure.out + failure.err, /private-value/);
+      await assert.rejects(cli.prepare({ argv: args }));
+    }
+    assert.equal(JSON.parse((await invoke(cli, ['--json', '--config'])).out).ok, false);
+  });
+  it('should skip discovery for version and limit help to built-ins when discovery fails', async () => {
+    const { base, calls } = fixture();
+    base.providers.extra.discover = () => {
+      calls.push('offline');
+      throw new Error('offline');
+    };
+    const cli = buildCli([{ ...base, version: '2.0.0' }]);
+    assert.equal((await invoke(cli, ['-V'])).out, 'v2.0.0\n');
+    const external = buildCli([{ ...base, commands: {}, version: '2.0.0' }]);
+    assert.equal((await invoke(external, ['--version'])).out, 'v2.0.0\n');
+    assert.deepEqual(calls, []);
+    const help = await invoke(cli, ['--help']);
+    assert.equal(help.status, 0);
+    assert.match(help.out, /status/);
+    assert.match(help.err, /warning: .*offline/);
+    assert.equal((await invoke(cli, ['status'])).status, 1);
+    assert.deepEqual(readdirSync(dir), []);
+  });
+  it('should reject settings flags that shadow global, nested or discovered flags', async () => {
+    const flags = source.flags({ profile: 'app.profile' });
+    const field = { type: 'string', description: 'profile' } as const;
+    const options = { profile: field };
+    const nested = { commands: { sync: { ...status, options } } };
+    const cli = buildCli([flags, { commands: { group: nested } }, defaults]);
+    assert.equal((await invoke(cli, ['-h'])).status, 1);
+    await assert.rejects(
+      cli.prepare({ argv: ['group', 'sync', '--profile', 'dev'] }),
+      /conflict.*--profile/,
+    );
+    await assert.rejects(
+      buildCli([source.explicit(), { ...defaults, globals: { config: field } }]).prepare(),
+      /conflict.*--config/,
+    );
+    await assert.rejects(
+      buildCli([
+        flags,
+        {
+          ...defaults,
+          globals: { cache: { type: 'boolean', default: true, description: 'cache' } },
+        },
+      ]).prepare(),
+      /conflict.*--no-cache/,
+    );
+    const { base } = fixture();
+    base.providers.extra.discover = () => ({ cloud: { description: 'cloud', options } });
+    const warm = await buildCli([source.flags(), base]).prepare();
+    await warm.finish();
+    await assert.rejects(buildCli([flags, base]).prepare(), /conflict.*--profile/);
+  });
   it('should leave positionals after the separator alone and allow injected commands', async () => {
     const cli = buildCli([
       source.flags(),
@@ -195,13 +266,31 @@ app:
   });
 
   it('should document only enabled settings in full help and reject removed cache controls', async () => {
-    const cli = buildCli([source.flags({ profile: 'app.profile' }), source.explicit(), defaults]);
+    const cli = buildCli([
+      source.flags({ profile: 'app.profile' }),
+      source.explicit(),
+      source.env({ PROFILE: 'app.profile' }),
+      source.managed(),
+      { ...defaults, configDir: dir },
+    ]);
     const quick = await invoke(cli, ['-h']);
     assert.doesNotMatch(quick.out, /--profile|--no-cache|--config/);
     const full = await invoke(cli, ['status', '--help']);
     assert.match(full.out, /--profile <value>/);
     assert.match(full.out, /--no-cache/);
     assert.match(full.out, /--config <file>/);
+    const { cli: prepared } = await cli.prepare({
+      argv: [],
+      env: { TOOL_CONFIG_DIR: dir, TOOL_PROFILE: 'sensitive' },
+    });
+    for (const text of [full.out, renderMarkdown(prepared, ['status'])]) {
+      assert.match(
+        text.replace(/\s+/g, ' '),
+        /settings flags, .*--config.*, environment, managed .*config.json.*, defaults/,
+      );
+      assert.match(text, /TOOL_PROFILE.*sets .*app.profile/);
+      assert.doesNotMatch(text, /sensitive/);
+    }
     for (const flag of ['--cache-root', '--refresh-cache', '--cache']) {
       assert.ok(!full.out.includes(flag));
       assert.equal((await invoke(cli, [flag, 'status'])).status, 1);

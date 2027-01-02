@@ -27,11 +27,12 @@ export type CommandTree<C extends Context<Options> = Context<Options>> = Group<
 >['commands'];
 /** share settings and global flags across a command tree. */
 export type MultiCli = Settings & Group<Executable>;
-export type Catalog = Settings & Group<unknown>;
+export type Catalog = Settings &
+  Group<unknown> &
+  Pick<Definition, 'configuration' | 'configurationHelp'>;
 /** store command metadata and route indexes without executable code. */
 export type CommandManifest = Catalog & {
   schema: 1;
-  configuration?: Definition['configuration'];
   routes: Record<string, Record<string, string>>;
 };
 /** pair a trusted manifest with a loader for the selected command. */
@@ -83,7 +84,8 @@ function scoped(
     name: [root.name, ...path].join(' '),
     path,
     globals: root.globals,
-    configuration: 'schema' in root ? root.configuration : undefined,
+    configuration: root.configuration,
+    configurationHelp: root.configurationHelp,
     theme: root.theme,
     version: root.version,
     envPrefix: prefix,

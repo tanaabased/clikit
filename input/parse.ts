@@ -1,6 +1,6 @@
 import type { Cli, Definition } from '../command.js';
 import type { Options, Values } from './options.js';
-import { describe, minimum, type Field } from './definition.js';
+import { describe, key, minimum, type Field } from './definition.js';
 
 export function switchValue(value: string): boolean | undefined {
   const key = value.trim().toLowerCase();
@@ -9,6 +9,23 @@ export function switchValue(value: string): boolean | undefined {
 }
 
 export class UsageError extends Error {}
+
+// A route or validation error can precede the first output switch.
+export function errorJson(
+  cli: Definition | { name: string; envPrefix?: string; json?: boolean },
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+) {
+  if (!('command' in cli ? cli.command.json : cli.json)) return false;
+  let value = env[(cli.envPrefix ?? key(cli.name)) + '_JSON'];
+  for (const arg of argv) {
+    if (arg === '--') break;
+    if (arg === '--json') value = '1';
+    else if (arg === '--no-json') value = '0';
+    else if (arg.startsWith('--json=')) value = arg.slice('--json='.length);
+  }
+  return switchValue(value ?? '') ?? false;
+}
 
 function flag(value: string, name: string) {
   const enabled = switchValue(value);

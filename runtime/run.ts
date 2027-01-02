@@ -1,11 +1,12 @@
 import { stripVTControlCharacters as plain } from 'node:util';
 
-import { route, RouteError, type MultiCli, type CachedCli } from './routes.js';
+import { route, RouteError, type MultiCli, type CachedCli, type Catalog } from './routes.js';
 import type { Cli, Context, Runtime, Definition, Command, LazyCommand } from '../command.js';
 import type { BuiltCli } from '../config/types.js';
 import type { Options } from '../input/options.js';
 import { renderHelp } from '../help/help.js';
-import { parse, switchValue, UsageError } from '../input/parse.js';
+import { errorJson, parse, switchValue, UsageError } from '../input/parse.js';
+import { SettingsConflict } from '../input/definition.js';
 import { palette } from '../help/terminal.js';
 import { renderUsage } from '../help/usage.js';
 import { displayVersion } from './version.js';
@@ -53,6 +54,8 @@ export async function run(
 ): Promise<number> {
   let prepared: Awaited<ReturnType<BuiltCli<unknown>['prepare']>> | undefined;
   let selected: Definition | undefined;
+  let fallback: Catalog | Definition | undefined;
+  const args = runtime.argv ?? process.argv.slice(2);
   const env = runtime.env ?? process.env;
   const stdout = runtime.stdout ?? writer(process.stdout);
   const stderr = runtime.stderr ?? writer(process.stderr);
@@ -64,7 +67,7 @@ export async function run(
   };
   const errColor = color(!runtime.stderr && !!process.stderr.isTTY);
   let status = 0;
-  let json = false;
+  let json: boolean | undefined;
   let outputStarted = false;
   let stream: 'text' | 'jsonl' | undefined;
   let pending = Promise.resolve();
@@ -86,16 +89,50 @@ export async function run(
     });
     return task;
   }
-  try {
+  function inspect(built: BuiltCli<unknown>) {
+    const info = built.builtins?.(runtime);
+    if (!info) return;
+    fallback = info.cli;
+    try {
+      const { cli, argv } = route(info.cli, info.argv);
+      fallback = cli;
+      const input = parse(cli, argv, env);
+      if (input.action !== 'run') return { cli, input };
+    } catch {
+      // A provider may own the route. Preserve the original preparation error.
+    }
+  }
+  async function resolveInvocation() {
     if ('prepare' in root) {
-      prepared = await root.prepare(runtime);
+      const end = args.indexOf('--');
+      if (args.some((arg, i) => (end < 0 || i < end) && (arg === '-V' || arg === '--version'))) {
+        const preview = inspect(root);
+        if (preview?.input.action === 'version') return preview;
+      }
+      try {
+        prepared = await root.prepare(runtime);
+      } catch (error) {
+        const preview = inspect(root);
+        if (!preview || error instanceof SettingsConflict) throw error;
+        const label = palette({ theme: preview.cli.theme, color: errColor }).warning('warning');
+        line(
+          label +
+            ': showing built-in help only: ' +
+            (error instanceof Error ? error.message : String(error)),
+        );
+        return preview;
+      }
       root = prepared.cli;
       display.theme = root.theme;
     }
-    const diagnostics = palette({ theme: root.theme, color: errColor });
-    const { cli, argv } = route(root, prepared?.argv ?? runtime.argv ?? process.argv.slice(2));
+    const { cli, argv } = route(root, prepared?.argv ?? args);
     selected = cli;
-    const input = parse(cli, argv, env);
+    return { cli, input: parse(cli, argv, env) };
+  }
+  try {
+    const { cli, input } = await resolveInvocation();
+    display.theme = cli.theme;
+    const diagnostics = palette({ theme: cli.theme, color: errColor });
     json = input.json;
     outputStarted = input.action !== 'run';
     if (input.action === 'version') {
@@ -174,6 +211,9 @@ export async function run(
       } else if (input.json) throw new Error('expected a JSON result');
     }
   } catch (error) {
+    const cli = error instanceof RouteError ? error.scope : selected;
+    const scope = cli ?? ('prepare' in root ? fallback : root);
+    if (json === undefined && scope) json = errorJson(scope, args, env);
     let problem =
       error instanceof Failure
         ? error.problem
@@ -212,7 +252,6 @@ export async function run(
       /* Invalid palette. */
     }
     line(formatDiagnostic(label, problem));
-    const cli = error instanceof RouteError ? error.scope : selected;
     if (cli && error instanceof UsageError) {
       try {
         line(

@@ -2,10 +2,16 @@ import { resolve } from 'node:path';
 import type { Command, LazyCommand } from '../command.js';
 import type { Options } from '../input/options.js';
 import { createManifest } from '../help/manifest.js';
-import { select, type CachedCli, type MultiCli, type CommandTree } from '../runtime/routes.js';
+import {
+  select,
+  type CachedCli,
+  type Catalog,
+  type MultiCli,
+  type CommandTree,
+} from '../runtime/routes.js';
 import { catalog, type Entry } from './cache.js';
 import { freeze, mergeFields } from './merge.js';
-import { readSources } from './sources.js';
+import { readSources, staticSources } from './sources.js';
 import type {
   BuiltCli,
   CliSource,
@@ -46,6 +52,35 @@ function registry<T>(objects: { label: string; item: Layer<T> }[]) {
   return { providers, commands, names };
 }
 
+function definition<T>(
+  defaults: Layer<T>,
+  name: string,
+  commands: CommandTree,
+  { configuration, configurationHelp }: Pick<Catalog, 'configuration' | 'configurationHelp'> = {},
+  settings: Partial<Settings> = defaults,
+) {
+  const { envPrefix, version, debug, theme, auto, json } = settings;
+  return {
+    name,
+    envPrefix,
+    version,
+    debug,
+    theme,
+    auto,
+    json,
+    commands,
+    configuration,
+    configurationHelp,
+    globals: defaults.globals,
+    description: defaults.description,
+    notes: defaults.notes,
+    examples: defaults.examples,
+    usage: defaults.usage,
+    fullHelp: defaults.fullHelp,
+    environment: defaults.environment,
+  } satisfies MultiCli & Catalog;
+}
+
 // Contextually type inline handlers first, while accepting existing typed command maps.
 /** assemble a CLI from sources listed in descending order of priority. */
 export function buildCli<T = Data>(
@@ -54,11 +89,29 @@ export function buildCli<T = Data>(
 export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T>;
 export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T> {
   return {
+    builtins(runtime) {
+      const { defaults, name, objects, controls } = staticSources(sources, runtime);
+      const { commands } = registry(objects);
+      let control;
+      try {
+        control = controls();
+      } catch {
+        // Keep the root output settings available even for a malformed settings flag.
+        return {
+          cli: definition(defaults, name, commands),
+          argv: runtime.argv ?? process.argv.slice(2),
+        };
+      }
+      const cli = definition(defaults, name, commands, control);
+      if (!Object.keys(commands).length) {
+        // Provider-only launchers still have a root version and help.
+        return { cli: { ...cli, schema: 1 as const, routes: { '': {} } }, argv: control.argv };
+      }
+      return { cli, argv: control.argv };
+    },
     async prepare(runtime = {}) {
-      const { defaults, layers, objects, argv, configuration, name, configDir } = await readSources(
-        sources,
-        runtime,
-      );
+      const resolved = await readSources(sources, runtime);
+      const { defaults, layers, objects, argv, name, configDir } = resolved;
       const { data, origin } = await mergeFields(layers, defaults.keyedArrays ?? []);
       const { providers, commands, names } = registry(objects);
       const { app = {}, ...shared } = data;
@@ -81,26 +134,9 @@ export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T
             .then(freeze));
         },
       };
-      const { envPrefix, version, debug, theme, auto, json } = settings;
-      const base: MultiCli = {
-        name,
-        envPrefix,
-        version,
-        debug,
-        theme,
-        auto,
-        json,
-        commands,
-        globals: defaults.globals,
-        description: defaults.description,
-        notes: defaults.notes,
-        examples: defaults.examples,
-        usage: defaults.usage,
-        fullHelp: defaults.fullHelp,
-        environment: defaults.environment,
-      };
+      const base = definition(defaults, name, commands, resolved, settings);
       const builtins = Object.keys(commands).length ? createManifest(base) : undefined;
-      const cache = await catalog(settings, providers, configDir, base.globals);
+      const cache = await catalog(settings, providers, configDir, base);
       function assemble(entries: Entry[]): CachedCli {
         const taken = new Map(names);
         const owners = new Map<string, CommandProvider>();
@@ -118,7 +154,6 @@ export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T
         routes[''] = root;
         return {
           ...base,
-          configuration,
           schema: 1,
           commands: tree,
           routes,

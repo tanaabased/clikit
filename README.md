@@ -21,9 +21,6 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
   <a href="https://github.com/tanaabased/clikit/tree/main"><img src="https://img.shields.io/badge/DEV-main-blue" alt="clikit development branch" /></a>
 </p>
 
-> [!IMPORTANT]
-> The npm entry for `@tanaab/clikit` is a placeholder. [Run the examples from a checkout](CONTRIBUTING.md#install) until the first release.
-
 ## Overview
 
 Choose a starter based on the number of commands and where they need to run.
@@ -31,21 +28,25 @@ Choose a starter based on the number of commands and where they need to run.
 - **Multiple commands or operating systems** — write TypeScript in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port-command.ts) or [count items and return JSON](examples/items.ts).
 - **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
 
-Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands, aliases and help at each level. It prints a plan without changing your installation. For a CLI that loads settings or discovers optional commands, start with the [configured launcher](docs/commands.md#load-settings-and-command-providers).
+Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands, aliases and help at each level. It prints a plan without changing your installation. Start with the [configured launcher](docs/commands.md#load-settings-and-command-providers) to load settings and discover optional commands. If a settings file is broken, `--help` still lists built-in commands.
+
+For scripts, enable [JSON output](docs/api.md#diagnostic) to return one result on stdout, even for an unknown command or invalid option. Warnings and usage hints go to stderr.
 
 ## Documentation
 
+- [Installation](#installation)
 - [Quickstart](#quickstart)
 - [Write a command](docs/authoring.md)
 - [Build a multi-command CLI](docs/commands.md)
 - [API reference](docs/api.md) · [Commands and output](docs/api.md#tanaabclikit) · [Manuals and manifests](docs/api.md#tanaabclikitdocs) · [Configuration](docs/api.md#tanaabclikitconfig)
 - [Merge in Bun, Bash and PowerShell](examples/merge/README.md)
 - [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 - [Security](#security)
 
 ## Quickstart
 
-After [setup](CONTRIBUTING.md#install), try the port example from the repository root. It never opens a socket.
+After [setting up a checkout](CONTRIBUTING.md#install), try the port example from the repository root. It never opens a socket.
 
 ```sh
 # should print {"port":3000}
@@ -58,11 +59,23 @@ bun examples/port.ts -h
 bun examples/port.ts --help
 ```
 
+## Installation
+
+For a TypeScript project, install the 0.1 release line with Bun or npm. If the registry only lists `0.0.0-stage`, use the [checkout instructions](CONTRIBUTING.md#install) to try the examples.
+
+```sh
+bun add "@tanaab/clikit@^0.1.0"
+# or
+npm install "@tanaab/clikit@^0.1.0"
+```
+
+For Bash or PowerShell, copy [items.sh](starters/items.sh) or [items.ps1](starters/items.ps1). You can also find both scripts in `node_modules/@tanaab/clikit/dist/starters/` after installation.
+
 <!-- model-template-partial: readme-standard.md.mtpl.txt -->
 
 ## Usage
 
-Save this as `greet.ts` in the checkout root. Run `bun greet.ts --name Leia` to print `hello Leia`. Add `--json` for `{"name":"Leia"}`.
+Save this as `greet.ts` in your project or the checkout root. Run `bun greet.ts --name Leia` to print `hello Leia`. Add `--json` for `{"name":"Leia"}`.
 
 ```ts
 import { defineCommand, run } from '@tanaab/clikit';

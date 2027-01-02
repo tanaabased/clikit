@@ -203,9 +203,10 @@ export function fullReference(cli: Definition, display?: Display) {
       parts.push(title(row.label) + aliases, ...row.body.map(body));
     }
   }
-  if (cli.configuration) {
+  if (cli.configuration || cli.configurationHelp) {
     parts.push(heading('Configuration'));
-    for (const [flag, description] of Object.entries(cli.configuration))
+    if (cli.configurationHelp) parts.push(body(cli.configurationHelp));
+    for (const [flag, description] of Object.entries(cli.configuration ?? {}))
       parts.push(title(flag), body(description));
   }
   parts.push(heading('Environment'));

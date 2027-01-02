@@ -5,7 +5,7 @@ import type { Runtime } from '../command.js';
 import { key } from '../input/definition.js';
 import { switchValue } from '../input/parse.js';
 import { record, safeKey } from './merge.js';
-import type { CliSource, Data, Layer, Mapping, Reader } from './types.js';
+import type { CliSource, Data, Mapping, Reader } from './types.js';
 
 /** choose which flags, environment variables and settings files to read. */
 export const source = {
@@ -137,6 +137,39 @@ function normalize(
 }
 
 const fields = ['theme', 'cache', 'cacheRoot', 'commandSources', 'app', 'debug', 'json', 'auto'];
+
+function environment(fields: Mapping) {
+  return { CACHE: 'cache', CACHE_ROOT: 'cacheRoot', ...fields };
+}
+
+// Describe the declared hierarchy without exposing local paths or resolved values.
+function describeSources<T>(sources: readonly CliSource<T>[], prefix: string) {
+  const order: string[] = [];
+  const mappings: string[] = [];
+  for (const item of sources) {
+    if (!('kind' in item)) {
+      if (item === sources.at(-1)) order.push('defaults');
+      else if (fields.some((key) => Object.hasOwn(item, key))) order.push('launcher settings');
+      continue;
+    }
+    const labels = {
+      flags: 'settings flags',
+      explicit: '`--config`',
+      env: 'environment',
+      file: 'required file',
+      user: 'user `config.yaml`',
+      managed: 'managed `config.json`',
+      system: 'system `config.yaml`',
+    };
+    order.push(labels[item.kind]);
+    if (item.kind === 'env') {
+      for (const [suffix, path] of Object.entries(environment(item.fields)))
+        mappings.push('`' + prefix + '_' + suffix + '` sets `' + path + '`.');
+    }
+  }
+  return ['highest priority first: ' + order.join(', ') + '.', ...mappings].join('\n\n');
+}
+
 function validate(data: Data) {
   for (const name of Object.keys(data)) {
     const value = data[name];
@@ -174,7 +207,7 @@ function validate(data: Data) {
   }
 }
 
-export async function readSources<T>(sources: readonly CliSource<T>[], runtime: Runtime) {
+export function staticSources<T>(sources: readonly CliSource<T>[], runtime: Runtime) {
   const defaults = sources.at(-1);
   if (
     !defaults ||
@@ -189,11 +222,33 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
   const readers = sources.filter((s): s is Reader => 'kind' in s);
   const flags = readers.find((s) => s.kind === 'flags');
   if (readers.filter((s) => s.kind === 'flags').length > 1) throw new Error('use one flags source');
-  const control = bootstrap(
-    runtime.argv ?? process.argv.slice(2),
-    flags && 'fields' in flags ? flags.fields : undefined,
-    readers.some((s) => s.kind === 'explicit'),
+  const controls = () => ({
+    ...bootstrap(
+      runtime.argv ?? process.argv.slice(2),
+      flags && 'fields' in flags ? flags.fields : undefined,
+      readers.some((s) => s.kind === 'explicit'),
+    ),
+    configurationHelp: readers.length ? describeSources(sources, prefix) : undefined,
+  });
+  const objects = sources.flatMap((item, i) =>
+    'kind' in item
+      ? []
+      : [
+          {
+            label: i === sources.length - 1 ? 'defaults' : 'source ' + (i + 1),
+            item,
+          },
+        ],
   );
+  return { defaults, name, prefix, env, readers, controls, objects };
+}
+
+export async function readSources<T>(sources: readonly CliSource<T>[], runtime: Runtime) {
+  const { defaults, name, prefix, env, readers, controls, objects } = staticSources(
+    sources,
+    runtime,
+  );
+  const control = controls();
   const configDir = resolve(
     defaults.configDir ||
       (readers.some((s) => s.kind === 'env') && env[prefix + '_CONFIG_DIR']) ||
@@ -210,7 +265,6 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
   };
   const loaded = new Map<string, unknown>();
   const layers: { label: string; data: Data }[] = [];
-  const objects: { label: string; item: Layer<T> }[] = [];
   const schema = { commandSources: [], cacheRoot: '', app: defaults.app ?? {} };
   const paths = ['cacheRoot', ...(defaults.paths ?? [])];
   for (const [i, item] of sources.entries()) {
@@ -224,18 +278,13 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
     let data: unknown;
     try {
       if (!('kind' in item)) {
-        objects.push({ label, item });
         data = Object.fromEntries(
           Object.entries(item).filter(([k, v]) => fields.includes(k) && v !== undefined),
         );
       } else if (item.kind === 'flags') data = control.data;
       else if (item.kind === 'env') {
         const values: Data = {};
-        for (const [suffix, target] of Object.entries({
-          CACHE: 'cache',
-          CACHE_ROOT: 'cacheRoot',
-          ...item.fields,
-        })) {
+        for (const [suffix, target] of Object.entries(environment(item.fields))) {
           const raw = env[prefix + '_' + suffix];
           if (raw !== undefined) assign(values, target, raw);
         }
@@ -273,5 +322,6 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
     objects,
     argv: control.argv,
     configuration: control.configuration,
+    configurationHelp: control.configurationHelp,
   };
 }

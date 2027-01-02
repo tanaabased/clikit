@@ -133,5 +133,6 @@ export type Definition = Omit<Cli<Options, unknown>, 'command'> & {
   children?: Readonly<Record<string, { description?: Block; aliases?: readonly string[] }>>;
   globals?: Options;
   configuration?: Readonly<Record<string, string>>;
+  configurationHelp?: string;
   path?: readonly string[];
 };

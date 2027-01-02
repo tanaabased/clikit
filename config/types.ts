@@ -51,6 +51,8 @@ export type CliSource<T = Data> = Layer<T> | Reader;
 
 /** pass the configured CLI to `run` or prepare it for a custom renderer. */
 export interface BuiltCli<T = Data> {
+  /** Inspect static commands without reading settings or discovering providers. */
+  builtins?(runtime: Runtime): { cli: Catalog; argv: readonly string[] };
   prepare(runtime?: Runtime): Promise<{
     cli: CachedCli;
     config: Config<T>;

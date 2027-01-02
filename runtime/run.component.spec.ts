@@ -62,7 +62,12 @@ describe('run', () => {
   it('should fail before running the handler on invalid input', () => {
     const invalid = invoke('--json');
     assert.equal(invalid.status, 1);
-    assert.equal(invalid.stdout, '');
+    assert.deepEqual(JSON.parse(invalid.stdout), {
+      ok: false,
+      status: 'error',
+      error: 'invalid number for --port',
+      exitCode: 1,
+    });
     assert.match(invalid.stderr, /--port/);
     assert.doesNotMatch(invalid.stderr, /selected port/);
   });

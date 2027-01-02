@@ -132,6 +132,33 @@ describe('command routing', () => {
     }
     assert.deepEqual(loaded, []);
   });
+  it('should report early failures in the requested format without reading child flags', async () => {
+    const { cli, loaded } = fixture();
+    for (const argv of [
+      ['--json', 'files', 'missing'],
+      ['missing', '--json=on'],
+      ['fs', 'cp', '--json'],
+      ['fs', 'cp', '--bad', '--json'],
+      ['--json', 'fs', 'cp', '--dest', '--', '--no-json'],
+    ]) {
+      const result = await invoke(cli, argv);
+      assert.equal(result.code, 1);
+      const failure = JSON.parse(result.out);
+      assert.deepEqual(failure, {
+        ok: false,
+        status: 'error',
+        error: result.err.split('\n')[0]!.slice('error: '.length),
+        exitCode: 1,
+      });
+      assert.match(result.err, /try my-app/);
+    }
+    const env = { MY_APP_JSON: '1' };
+    assert.equal(JSON.parse((await invoke(cli, ['missing'], env)).out).ok, false);
+    assert.equal((await invoke(cli, ['--json', 'missing', '--no-json'], env)).out, '');
+    assert.equal((await invoke(cli, ['missing', '--', '--json'])).out, '');
+    assert.equal((await invoke({ ...cli, json: false }, ['--json', 'missing'], env)).out, '');
+    assert.deepEqual(loaded, []);
+  });
   it('should scope diagnostics and parse globals on either side of nested routes', async () => {
     const { cli, loaded } = fixture();
     for (const argv of [

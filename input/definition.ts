@@ -2,6 +2,8 @@ import type { Definition } from '../command.js';
 import type { Option } from './options.js';
 import { namespace } from '../runtime/namespace.js';
 
+export class SettingsConflict extends Error {}
+
 export function key(value: string) {
   return value.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 }
@@ -29,6 +31,9 @@ export function describe(cli: Definition) {
   const shorts = new Set(['h', 'V']);
   let positional: string | undefined;
   const globals = cli.globals ?? {};
+  const settings =
+    cli.configuration &&
+    new Set(Object.keys(cli.configuration).map((label) => label.split(' ')[0]));
   for (const [name, option] of Object.entries(globals)) {
     if (Object.hasOwn(command.options, name)) throw new Error('duplicate option: ' + name);
     if (('positional' in option && option.positional) || minimum(option))
@@ -45,6 +50,14 @@ export function describe(cli: Definition) {
       )
         throw new Error('invalid option name: ' + name);
       const position = 'positional' in option && option.positional;
+      if (settings && position !== 'only') {
+        const flag = '--' + name;
+        const negative = '--no-' + name;
+        if (settings.has(flag))
+          throw new SettingsConflict('option conflicts with settings flag: ' + flag);
+        if (option.type === 'boolean' && settings.has(negative))
+          throw new SettingsConflict('option conflicts with settings flag: ' + negative);
+      }
       if (position) {
         if (positional) throw new Error('only one positional input is supported');
         positional = name;
