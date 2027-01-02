@@ -46,6 +46,58 @@ Use a single [command](authoring.md) when the executable itself is the entire in
 
 To add commands programmatically, assemble the map before calling `run`. For example, `commands: { status, cloud: { commands: cloudCommands } }` puts an imported map under `tools cloud`. Give each contributor a distinct key. Spreading two maps with the same key would silently overwrite one command before clikit sees it.
 
+## Report a check result
+
+A check can find drift and still produce a useful report. Return the findings and set the exit code separately. For a command with `json: true`, the runner serializes the same result and skips `format`.
+
+```ts
+import { defineCommand } from '@tanaab/clikit';
+
+export const check = defineCommand({
+  description: 'report changed files',
+  options: { changed: { type: 'list', default: [], description: 'name a changed file' } },
+  json: true,
+  run({ options, setExitCode }) {
+    if (options.changed.length) setExitCode(1);
+    return { changed: options.changed };
+  },
+  format: ({ changed }) => changed.length + ' files changed',
+});
+```
+
+Use [`fail`](api.md#diagnostic) when the command cannot produce a result. To see a structured failure, run `bun examples/codex-tools/configured.ts install ./plugin --repo-root ./other --json`. The preview reports both sources, suggests a fix and exits with status 2.
+
+## Forward arguments
+
+Use `forward: 'required'` for a wrapper that needs a child command. Save this preview as `tools.ts`. It prints the arguments without executing them.
+
+```ts
+import { defineCommand, run } from '@tanaab/clikit';
+
+const exec = defineCommand({
+  description: 'preview an invocation',
+  forward: 'required',
+  options: {
+    service: {
+      type: 'string',
+      positional: 'only',
+      required: true,
+      metavar: 'service',
+      description: 'choose a service',
+    },
+  },
+  async run({ options, forwarded, writeJsonLine }) {
+    await writeJsonLine({ service: options.service, argv: forwarded });
+  },
+});
+
+process.exitCode = await run({ name: 'tools', commands: { exec } });
+```
+
+Run `bun tools.ts exec web -- echo "two words" "" --help`. The service is `web` and the forwarded array is `["echo","two words","","--help"]`. Pass this array directly to a child process and use `setExitCode` for its status. Keep the named command before the separator because Bun can consume a leading `--` when starting a script.
+
+Use `forward: true` when the tail is optional. Omit `forward` to keep treating words after `--` as positional input.
+
 ## Load the handler on demand
 
 Prefer `load: () => import('./handler.js')` for commands with their own dependencies. Inside the module, use ordinary static imports. For a small function already in scope, use `run: handler`. If you select the function at invocation time, use `load: () => handler`. The loader chooses a handler. The handler receives the command context.
@@ -139,6 +191,8 @@ bun examples/codex-tools/configured.ts --profile demo doctor --json
 bun examples/codex-tools/configured-manual.ts cloud verify
 ```
 
+The pilot’s `--profile` sets one field, `app.profile`. The `--config` option loads a JSON or YAML file that can also set the theme, enable providers and configure discovery caching. Both are opt-in. See `--help` for the enabled settings.
+
 Start with the CLI definition as the final source. Put the highest priority first. Omit any source you don't want to load.
 
 ```ts
@@ -189,4 +243,4 @@ Use `config.origin('app.profile')` to inspect which source supplied a value. Pas
 
 Register providers in code. Give each a stable ID in `providers` and list the enabled IDs in `commandSources`. The [Cloud provider](../examples/codex-tools/sources.ts) imports definitions during discovery and checks the selected path before importing the handler. Supply a revision that changes whenever the metadata changes, including changes to any imported help. Omit it to rediscover after every invocation.
 
-In a settings file, use `command-sources: []` to disable all optional commands. The built-in commands stay available. To see newly installed commands immediately, run `tools --refresh-cache -h` with `source.flags()` enabled. Otherwise, a refresh after the current invocation makes them available on the next one. Use `--no-cache` to bypass disk caching for one invocation.
+In a settings file, use `command-sources: []` to disable all optional commands. The built-in commands stay available. With `source.flags()` enabled, run `tools --no-cache -h` to discover commands immediately without reading or updating the saved catalog. A normal run refreshes changed providers after output for the next invocation.

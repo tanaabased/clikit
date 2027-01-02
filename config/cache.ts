@@ -70,7 +70,6 @@ function publish(file: string, previous: string | undefined, entries: Entry[]) {
 export async function catalog(
   settings: Settings,
   providers: Map<string, CommandProvider>,
-  refresh: boolean,
   scope: string,
   globals?: Options,
 ) {
@@ -112,7 +111,7 @@ export async function catalog(
       unavailable = error;
     }
   }
-  const hit = refresh ? undefined : decode(previous, ids);
+  const hit = decode(previous, ids);
   const entries = hit ?? (await discover());
   return {
     entries,

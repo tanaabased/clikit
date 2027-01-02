@@ -4,11 +4,24 @@ import type { Context, Options } from '@tanaab/clikit';
 export function run({ path, options, explicit, fail, debug, warn }: Context<Options>) {
   const values = { ...options };
   if (values.source !== undefined) {
-    if (explicit.has('repo-root')) fail('choose a source or --repo-root, not both', 2);
+    if (explicit.has('repo-root'))
+      fail(
+        {
+          message: 'two plugin sources supplied',
+          reason: 'the positional source and --repo-root both select a plugin.',
+          steps: ['keep one source and remove the other.', 'run the preview again.'],
+          link: 'https://github.com/tanaabased/codex-tools#readme',
+        },
+        2,
+      );
     delete values['repo-root'];
   }
   if (path.join(' ') === 'cache sync' && !values['dry-run']) {
-    warn('a live sync can remove extra managed files. review the plan with --dry-run first.');
+    warn({
+      message: 'a live sync can remove extra managed files.',
+      impact: 'managed files missing from the source may be deleted.',
+      steps: ['review the plan with --dry-run first.'],
+    });
   }
   debug('preview only, no operation started');
   return { preview: true, command: path.join(' '), values };

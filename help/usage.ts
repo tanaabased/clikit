@@ -18,7 +18,7 @@ function builtins(cli: Definition) {
   if (cli.debug !== false) flags.push('--debug');
   flags.push('-h', '--help');
   if (cli.command.json) flags.push('--json');
-  return [...flags, '--version'];
+  return [...flags, '--version', ...Object.keys(cli.configuration ?? {})];
 }
 
 function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
@@ -30,8 +30,20 @@ function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
   const common = builtins(cli);
   const forms = cli.command.forms;
   const compact = dim('[options]');
-  const expand = (fields: Field[]) =>
-    [...fields.map((o) => o.flag), ...common].map((flag) => '  ' + dim('[' + flag + ']'));
+  const tail =
+    cli.command.forward === 'required'
+      ? ' -- <arg>...'
+      : cli.command.forward
+        ? ' ' + dim('[-- <arg>...]')
+        : '';
+  const expand = (fields: Field[]) => {
+    const flags = [...fields.map((o) => o.flag), ...common].map(
+      (flag) => '  ' + dim('[' + flag + ']'),
+    );
+    // Everything after the separator belongs to the child.
+    if (tail) flags.push(' ' + tail);
+    return flags;
+  };
   if (cli.children)
     return view === 'quick'
       ? name + ' <command> ' + compact
@@ -40,7 +52,7 @@ function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
     return (view === 'quick' ? forms.slice(0, 1) : forms)
       .map((form) => {
         const required = form.required.map((key) => options.find((o) => o.name === key)!.flag);
-        if (view === 'quick') return [name, compact, ...required].join(' ');
+        if (view === 'quick') return [name, compact, ...required].join(' ') + tail;
         return [
           dim('# should ' + form.outcome),
           [name, ...required].join(' '),
@@ -57,14 +69,14 @@ function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
     return minimum(field.option) ? text : dim(text);
   };
   const paths = [input ? positional(input, false) : '', ...required].filter(Boolean).join(' ');
-  if (view === 'quick' && cli.path) return [name, paths, compact].filter(Boolean).join(' ');
-  if (view === 'quick') return [name, compact, paths].filter(Boolean).join(' ');
+  if (view === 'quick' && cli.path) return [name, paths, compact].filter(Boolean).join(' ') + tail;
+  if (view === 'quick') return [name, compact, paths].filter(Boolean).join(' ') + tail;
   const preferred = [name, paths].filter(Boolean).join(' ');
   const lines =
     input && input.position !== 'only'
       ? [
-          preferred + ' ' + compact,
-          [name, positional(input, true), ...required, compact].join(' '),
+          preferred + ' ' + compact + tail,
+          [name, positional(input, true), ...required, compact].join(' ') + tail,
           '',
         ]
       : [];

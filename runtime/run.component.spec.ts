@@ -293,6 +293,166 @@ describe('run', () => {
     });
     assert.equal(await run(port, lost.runtime), 1);
   });
+
+  it('should return the same check result with a failing status in text and JSON', async () => {
+    const command = defineCommand({
+      description: 'check the cache',
+      options: {},
+      json: true,
+      run({ setExitCode }) {
+        setExitCode(3);
+        return { ok: false, changed: 2 };
+      },
+      format: (result) => result.changed + ' files changed',
+    });
+    for (const json of [false, true]) {
+      const io = capture({ argv: json ? ['--json'] : [] });
+      assert.equal(await run({ name: 'check', command }, io.runtime), 3);
+      assert.equal(io.out(), json ? '{"ok":false,"changed":2}\n' : '2 files changed\n');
+      assert.equal(io.err(), '');
+    }
+  });
+
+  it('should explain a warning and failure while keeping private error fields out of JSON', async () => {
+    const problem = {
+      message: 'cannot read settings',
+      reason: 'file is missing',
+      impact: 'profile unavailable',
+      steps: ['select another file', 'retry'],
+      link: 'https://example.org/settings',
+      token: 'private',
+    };
+    const command = defineCommand({
+      description: 'preview',
+      options: {},
+      json: true,
+      run({ warn, fail }) {
+        warn({ message: 'using local defaults', reason: 'no team profile' });
+        return fail(problem, 2);
+      },
+    });
+    const io = capture({ argv: ['--json'], env: { FORCE_COLOR: '1' } });
+    assert.equal(await run({ name: 'test', command }, io.runtime), 2);
+    assert.deepEqual(JSON.parse(io.out()), {
+      ok: false,
+      status: 'error',
+      exitCode: 2,
+      error: problem.message,
+      reason: problem.reason,
+      impact: problem.impact,
+      steps: problem.steps,
+      link: problem.link,
+    });
+    assert.match(io.err(), /using local defaults\n {2}reason: no team profile/);
+    assert.match(
+      io.err(),
+      /next steps:\n {4}1. select another file\n {4}2. retry\n {2}help: https:/,
+    );
+    assert.doesNotMatch(io.err() + io.out(), /private/);
+  });
+
+  it('should map thrown errors and never write a second JSON value on a failed sink', async () => {
+    const command = defineCommand({
+      description: 'test',
+      options: {},
+      json: true,
+      run() {
+        throw Error('private');
+      },
+    });
+    const io = capture({
+      argv: ['--json'],
+      onError: () => ({ message: 'unavailable', reason: 'offline', code: 5 }),
+    });
+    assert.equal(await run({ name: 'tool', command }, io.runtime), 5);
+    assert.equal(JSON.parse(io.out()).reason, 'offline');
+    assert.doesNotMatch(io.out() + io.err(), /private/);
+    let writes = 0;
+    const closed = capture({
+      argv: ['--json'],
+      stdout() {
+        writes++;
+        throw Error('closed');
+      },
+    });
+    assert.equal(await run(port, closed.runtime), 1);
+    assert.equal(writes, 1);
+  });
+
+  it('should stream exact chunks and JSON lines in order through the runtime writers', async () => {
+    const events: string[] = [];
+    const io = capture({
+      async stdout(text) {
+        await Promise.resolve();
+        events.push(text);
+      },
+      drain() {
+        events.push('done');
+      },
+    });
+    const command = defineCommand({
+      description: 'watch',
+      options: {},
+      async run({ writeJsonLine, setExitCode }) {
+        await writeJsonLine({ name: 'a\nb' });
+        assert.equal(events.length, 1);
+        await writeJsonLine(false);
+        setExitCode(7);
+      },
+    });
+    assert.equal(await run({ name: 'tool', command }, io.runtime), 7);
+    assert.deepEqual(events, [JSON.stringify({ name: 'a\nb' }) + '\n', 'false\n', 'done']);
+    const raw = capture();
+    const text = defineCommand({
+      description: 'show',
+      options: {},
+      async run({ write }) {
+        await write('one ');
+        await write('two');
+      },
+    });
+    assert.equal(await run({ name: 'tool', command: text }, raw.runtime), 0);
+    assert.equal(raw.out(), 'one two');
+  });
+
+  it('should reject mixed streams and protect the single JSON result', async () => {
+    const command = defineCommand({
+      description: 'watch',
+      options: {},
+      json: true,
+      async run({ writeJsonLine, write }) {
+        await writeJsonLine(1);
+        await write('extra');
+      },
+    });
+    const io = capture();
+    assert.equal(await run({ name: 'tool', command }, io.runtime), 1);
+    assert.equal(io.out(), '1\n');
+    assert.match(io.err(), /cannot mix/);
+    const json = capture({ argv: ['--json'] });
+    assert.equal(await run({ name: 'tool', command }, json.runtime), 1);
+    assert.equal(JSON.parse(json.out()).ok, false);
+  });
+
+  it('should separate optional child arguments from the wrapper in execution and help', async () => {
+    const command = defineCommand({
+      description: 'preview the child arguments',
+      forward: true,
+      options: {},
+      run: ({ forwarded }) => JSON.stringify(forwarded),
+    });
+    const cli = { name: 'preview', command };
+    for (const argv of [[], ['--'], ['--', '--version', '']]) {
+      const io = capture({ argv });
+      assert.equal(await run(cli, io.runtime), 0);
+      assert.deepEqual(JSON.parse(io.out()), argv.slice(1));
+    }
+    assert.match(renderHelp(cli), /preview \[options\] \[-- <arg>\.\.\.\]/);
+    for (const page of [renderHelp(cli, 'full'), renderMarkdown(cli)]) {
+      assert.match(page, /\[--version\]\n +\[-- <arg>\.\.\.\]/);
+    }
+  });
+
   it('should return usage on missing files and keep the root name in the hint', async () => {
     const io = capture();
     assert.equal(await run(merge, io.runtime), 1);

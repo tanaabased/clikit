@@ -194,6 +194,75 @@ app:
     );
   });
 
+  it('should document only enabled settings in full help and reject removed cache controls', async () => {
+    const cli = buildCli([source.flags({ profile: 'app.profile' }), source.explicit(), defaults]);
+    const quick = await invoke(cli, ['-h']);
+    assert.doesNotMatch(quick.out, /--profile|--no-cache|--config/);
+    const full = await invoke(cli, ['status', '--help']);
+    assert.match(full.out, /--profile <value>/);
+    assert.match(full.out, /--no-cache/);
+    assert.match(full.out, /--config <file>/);
+    for (const flag of ['--cache-root', '--refresh-cache', '--cache']) {
+      assert.ok(!full.out.includes(flag));
+      assert.equal((await invoke(cli, [flag, 'status'])).status, 1);
+    }
+    assert.doesNotMatch((await invoke(buildCli([defaults]), ['--help'])).out, /CONFIGURATION/);
+  });
+
+  it('should preserve forwarded arguments across configuration, aliases and lazy dispatch', async () => {
+    let loaded = 0;
+    const cli = buildCli([
+      source.flags(),
+      source.explicit(),
+      {
+        name: 'devtool',
+        commands: {
+          exec: {
+            description: 'run a child',
+            aliases: ['x'],
+            forward: 'required',
+            options: {
+              service: {
+                type: 'string',
+                description: 'target',
+                metavar: 'service',
+                positional: 'only',
+                required: true,
+              },
+            },
+            load() {
+              loaded++;
+              return ({ options, forwarded }) => JSON.stringify([options.service, forwarded]);
+            },
+          },
+        },
+      },
+    ]);
+    for (const argv of [
+      ['exec', 'web'],
+      ['exec', 'web', '--'],
+      ['exec', 'web', 'extra', '--', 'cmd'],
+    ])
+      assert.equal((await invoke(cli, argv)).status, 1);
+    const help = await invoke(cli, ['exec', '-h']);
+    assert.match(help.out, /devtool exec <service> \[options\] -- <arg>\.\.\./);
+    assert.equal(loaded, 0);
+    const args = [
+      'echo',
+      'two words',
+      '',
+      '--debug',
+      '--config',
+      '--no-cache',
+      '--json',
+      '--help',
+      '--',
+    ];
+    const result = await invoke(cli, ['x', 'web', '--', ...args]);
+    assert.deepEqual(JSON.parse(result.out), ['web', args]);
+    assert.equal(loaded, 1);
+  });
+
   function fixture() {
     const calls: string[] = [];
     let id = 'cloud';
@@ -252,13 +321,15 @@ app:
     assert.match((await invoke(cli, ['sync'])).err, /removed handler/);
     assert.equal((await invoke(cli, ['fresh'])).out, 'fresh\n');
   });
-  it('should bypass, force refresh, recover corrupt data and honor provider selection', async () => {
+  it('should bypass without replacing the cache, recover corrupt data and honor provider selection', async () => {
     const { cli, base, change, cache } = fixture();
     await invoke(cli, ['status', '--no-cache']);
     assert.deepEqual(readdirSync(dir), []);
     await invoke(cli, ['status']);
     change('other');
-    assert.equal((await invoke(cli, ['--refresh-cache', 'other'])).out, 'other\n');
+    const before = readFileSync(cache(), 'utf8');
+    assert.equal((await invoke(cli, ['--no-cache', 'other'])).out, 'other\n');
+    assert.equal(readFileSync(cache(), 'utf8'), before);
     writeFileSync(cache(), '{');
     assert.equal((await invoke(cli, ['other'])).out, 'other\n');
     assert.match(

@@ -61,6 +61,7 @@ type Invocation<O extends Options> =
   | { action: 'quick' | 'full' | 'version'; json: boolean }
   | {
       action: 'run';
+      forwarded: readonly string[];
       options: Values<O>;
       globals: Values<Options>;
       json: boolean;
@@ -89,13 +90,15 @@ export function parse<O extends Options, R>(
   if (command.auto) globals.add('--auto');
   const values = new Map<string, string | string[]>();
   const paths: string[] = [];
+  let forwarded: string[] = [];
   const jsonValue = () => String(values.get('json') ?? (jsonEnv ? env[jsonEnv] : undefined) ?? '0');
   // Help and version must remain available even with a malformed environment.
   const wantsJson = () => switchValue(jsonValue()) ?? false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (arg === '--') {
-      paths.push(...argv.slice(i + 1));
+      if (command.forward) forwarded = argv.slice(i + 1);
+      else paths.push(...argv.slice(i + 1));
       break;
     }
     if (arg === '-h') return { action: 'quick', json: wantsJson() };
@@ -150,6 +153,8 @@ export function parse<O extends Options, R>(
       throw new UsageError('use either positional arguments or --' + positional);
     values.set(positional, paths);
   }
+  if (command.forward === 'required' && !forwarded.length)
+    throw new UsageError('expected arguments after --');
   const supplied = new Set<string>();
   const resolved = options.map((field) => {
     const raw = values.get(field.name) ?? (field.env ? env[field.env] : undefined);
@@ -177,6 +182,7 @@ export function parse<O extends Options, R>(
     : json;
   return {
     action: 'run',
+    forwarded,
     options: result,
     globals: globalValues,
     supplied,

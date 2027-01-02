@@ -55,7 +55,7 @@ export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T
 export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T> {
   return {
     async prepare(runtime = {}) {
-      const { defaults, layers, objects, argv, refresh, name, configDir } = await readSources(
+      const { defaults, layers, objects, argv, configuration, name, configDir } = await readSources(
         sources,
         runtime,
       );
@@ -100,7 +100,7 @@ export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T
         environment: defaults.environment,
       };
       const builtins = Object.keys(commands).length ? createManifest(base) : undefined;
-      const cache = await catalog(settings, providers, refresh, configDir, base.globals);
+      const cache = await catalog(settings, providers, configDir, base.globals);
       function assemble(entries: Entry[]): CachedCli {
         const taken = new Map(names);
         const owners = new Map<string, CommandProvider>();
@@ -118,6 +118,7 @@ export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T
         routes[''] = root;
         return {
           ...base,
+          configuration,
           schema: 1,
           commands: tree,
           routes,

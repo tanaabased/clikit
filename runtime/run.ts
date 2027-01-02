@@ -10,14 +10,7 @@ import { palette } from '../help/terminal.js';
 import { renderUsage } from '../help/usage.js';
 import { displayVersion } from './version.js';
 
-class Failure extends Error {
-  constructor(
-    message: string,
-    readonly code: number,
-  ) {
-    super(message);
-  }
-}
+import { diagnostic, failureCode, Failure, formatDiagnostic } from './diagnostic.js';
 
 function enabled(namespace: string, value: string) {
   const flag = switchValue(value);
@@ -71,6 +64,9 @@ export async function run(
   };
   const errColor = color(!runtime.stderr && !!process.stderr.isTTY);
   let status = 0;
+  let json = false;
+  let outputStarted = false;
+  let stream: 'text' | 'jsonl' | undefined;
   let pending = Promise.resolve();
   let writeFailed = false;
   function line(text: string) {
@@ -79,6 +75,16 @@ export async function run(
       .catch(() => {
         writeFailed = true;
       });
+  }
+  function write(kind: 'text' | 'jsonl', text: string) {
+    if (json) throw new Error('return one result when using --json');
+    if (stream && stream !== kind) throw new Error('cannot mix text and JSON lines');
+    stream = kind;
+    const task = pending.then(() => stdout(text));
+    pending = task.catch(() => {
+      writeFailed = true;
+    });
+    return task;
   }
   try {
     if ('prepare' in root) {
@@ -90,6 +96,8 @@ export async function run(
     const { cli, argv } = route(root, prepared?.argv ?? runtime.argv ?? process.argv.slice(2));
     selected = cli;
     const input = parse(cli, argv, env);
+    json = input.json;
+    outputStarted = input.action !== 'run';
     if (input.action === 'version') {
       const version = displayVersion(cli.version, runtime.entrypoint);
       await stdout((input.json ? JSON.stringify({ version }) : version) + '\n');
@@ -107,6 +115,19 @@ export async function run(
       const context: Context<Options> = {
         path: cli.path ?? [],
         globals: input.globals,
+        forwarded: input.forwarded,
+        json,
+        setExitCode(code) {
+          status = code === 0 ? 0 : failureCode(code);
+        },
+        write(text) {
+          return write('text', text);
+        },
+        writeJsonLine(value) {
+          const text = JSON.stringify(value);
+          if (text === undefined) throw new Error('expected a JSON record');
+          return write('jsonl', text + '\n');
+        },
         options: input.options,
         supplied: input.supplied,
         explicit: input.explicit,
@@ -115,14 +136,14 @@ export async function run(
         debug(message) {
           if (trace) line(diagnostics.dim('debug ' + debug.namespace) + ': ' + message);
         },
-        warn(message) {
-          line(diagnostics.warning('warning') + ': ' + message);
+        warn(problem) {
+          line(formatDiagnostic(diagnostics.warning('warning'), diagnostic(problem)));
         },
-        error(message) {
-          line(diagnostics.error('error') + ': ' + message);
+        error(problem) {
+          line(formatDiagnostic(diagnostics.error('error'), diagnostic(problem)));
         },
-        fail(message, code = 1) {
-          throw new Failure(message, Number.isInteger(code) && code > 0 && code <= 255 ? code : 1);
+        fail(problem, code = 1) {
+          throw new Failure(diagnostic(problem), failureCode(code));
         },
       };
       if (prepared) Object.assign(context, { config: prepared.config });
@@ -140,6 +161,7 @@ export async function run(
         throw new Error('expected a run handler for ' + cli.name);
       const result = await command.run(context);
       if (result !== undefined) {
+        if (stream) throw new Error('return no result after streaming output');
         const text = input.json
           ? JSON.stringify(result)
           : command.format
@@ -147,20 +169,40 @@ export async function run(
             : result;
         if (typeof text !== 'string') throw new Error('return a string or supply a formatter');
         await pending;
+        outputStarted = true;
         await stdout(text.endsWith('\n') ? text : text + '\n');
       } else if (input.json) throw new Error('expected a JSON result');
     }
   } catch (error) {
-    let message = error instanceof Error ? error.message : String(error);
-    status = error instanceof Failure ? error.code : 1;
+    let problem =
+      error instanceof Failure
+        ? error.problem
+        : diagnostic(error instanceof Error ? error.message : String(error));
+    status = error instanceof Failure ? error.code : status || 1;
     if (runtime.onError && !(error instanceof Failure)) {
       try {
         const report = await runtime.onError(error);
-        message = report.message;
-        if (Number.isInteger(report.code) && report.code > 0 && report.code <= 255)
-          status = report.code;
+        problem = diagnostic(report);
+        status = failureCode(report.code);
       } catch {
         /* Keep the original failure if the custom reporter fails. */
+      }
+    }
+    if (json && !outputStarted) {
+      const { message, ...details } = problem;
+      await pending;
+      try {
+        await stdout(
+          JSON.stringify({
+            ok: false,
+            status: 'error',
+            error: message,
+            exitCode: status,
+            ...details,
+          }) + '\n',
+        );
+      } catch {
+        /* Keep the failure status and report it on stderr even if stdout closed. */
       }
     }
     let label = 'error';
@@ -169,7 +211,7 @@ export async function run(
     } catch {
       /* Invalid palette. */
     }
-    line(label + ': ' + message);
+    line(formatDiagnostic(label, problem));
     const cli = error instanceof RouteError ? error.scope : selected;
     if (cli && error instanceof UsageError) {
       try {

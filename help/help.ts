@@ -180,6 +180,15 @@ export function fullReference(cli: Definition, display?: Display) {
   const parts = display
     ? [renderUsage(cli, 'full', display)]
     : ['# ' + code(cli.name), heading('Usage'), manualUsage(cli)];
+  if (command.forward)
+    args.push({
+      label: '-- <arg>...',
+      summary: '',
+      body: [
+        'pass every argument after `--` to the handler unchanged.' +
+          (command.forward === 'required' ? ' at least one argument is required.' : ''),
+      ],
+    });
   if (command.description) parts.push(heading('Description'), body(command.description));
   if (cli.path?.length && command.aliases?.length)
     parts.push(heading('Aliases'), body(command.aliases.map(code).join(' · ')));
@@ -193,6 +202,11 @@ export function fullReference(cli: Definition, display?: Display) {
         : (row.aliases ?? []).map((alias) => ' (' + code(alias) + ')').join('');
       parts.push(title(row.label) + aliases, ...row.body.map(body));
     }
+  }
+  if (cli.configuration) {
+    parts.push(heading('Configuration'));
+    for (const [flag, description] of Object.entries(cli.configuration))
+      parts.push(title(flag), body(description));
   }
   parts.push(heading('Environment'));
   for (const [key, values] of environment) parts.push(title(key), ...values.map(body));

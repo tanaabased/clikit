@@ -31,6 +31,7 @@ export type Catalog = Settings & Group<unknown>;
 /** store command metadata and route indexes without executable code. */
 export type CommandManifest = Catalog & {
   schema: 1;
+  configuration?: Definition['configuration'];
   routes: Record<string, Record<string, string>>;
 };
 /** pair a trusted manifest with a loader for the selected command. */
@@ -82,6 +83,7 @@ function scoped(
     name: [root.name, ...path].join(' '),
     path,
     globals: root.globals,
+    configuration: 'schema' in root ? root.configuration : undefined,
     theme: root.theme,
     version: root.version,
     envPrefix: prefix,

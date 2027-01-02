@@ -16,7 +16,9 @@ Choose a launcher to see how clikit finds the same commands. None of them calls 
 | [`configured.ts`](configured.ts)   | Runs the CLI assembled in [`sources.ts`](sources.ts) with [`@tanaab/clikit/config`](../../docs/api.md#tanaabclikitconfig). A provider adds Cloud when the profile enables it. |
 | [`cached.ts`](cached.ts)           | Reads a manifest produced by [`manifest.ts`](manifest.ts) and loads the preview handler on demand.                                                                            |
 
-The configured launcher looks for `config.yaml` and `config.json` in the checkout’s ignored `.temp/codex-tools/` directory and stores discovery metadata under `catalog/`. Use `--no-cache` to skip cache reads and writes. The [offline profile](offline.json) disables Cloud.
+The configured launcher looks for `config.yaml` and `config.json` in the checkout’s ignored `.temp/codex-tools/` directory and stores discovery metadata under `catalog/`. Use `--no-cache` to skip discovery cache reads and writes for one run.
+
+`--config offline.json` loads a [settings file](offline.json) that disables Cloud and sets the profile name to `offline`. The pilot’s `--profile demo` only changes the name shown by `status`. It leaves Cloud disabled.
 
 In `bun configured.ts --config preview.yaml cloud verify build.yaml --package ./pkg`, [`preview.yaml`](preview.yaml) configures the CLI. The plan lists `build.yaml` as the input to Cloud verification. The preview never opens that file.
 
@@ -35,16 +37,20 @@ bun configured.ts --config offline.json status --profile demo --json | jq -e '.v
 # should omit Cloud when the selected profile disables it
 bun configured.ts --config offline.json --json -h | jq -e '.help | contains("cloud") | not'
 
-# should show identical Cloud help on a refresh and a warm start
-bun configured.ts --refresh-cache cloud verify --help | diff - <(bun codex-tools.ts cloud verify --help)
-bun configured.ts cloud verify --help | diff - <(bun codex-tools.ts cloud verify --help)
+# should show identical Cloud help with and without the discovery cache
+bun configured.ts --no-cache cloud verify --help | diff - <(bun configured.ts cloud verify --help)
+
+# should document the optional settings file in full help
+bun configured.ts --help | grep -F -- '--config <file>'
 
 # should keep the CLI settings file separate from the positional Cloud config
 bun configured.ts --config preview.yaml cloud verify build.yaml --package ./pkg --json |
   jq -e '.command == "cloud verify" and .values.config == "build.yaml"'
 
-# should render the same Markdown from the discovered command
-bun configured-manual.ts cloud verify | diff - <(bun manual.ts cloud verify)
+# should describe the discovered command and its settings in the manual
+manual="$(bun configured-manual.ts cloud verify)"
+grep -F 'verify skills in an extracted release' <<< "$manual"
+grep -F -- '--no-cache' <<< "$manual"
 
 # should list the alias alongside its command
 ./codex-tools.ts | grep -F 'status (doctor)'
@@ -66,6 +72,12 @@ NO_COLOR=1 bun configured.ts doctor --repo-root ./plugin | grep -E '^  repo-root
 
 # should warn about a live sync separately from its preview
 bun configured.ts cache sync 2>&1 >/dev/null | grep -F 'warning: a live sync can remove extra managed files'
+
+# should explain conflicting sources in JSON and exit with status 2
+code=0
+report="$(bun configured.ts install ./plugin --repo-root ./other --json)" || code=$?
+test "$code" -eq 2
+jq -e '.ok == false and .exitCode == 2 and (.steps | length == 2)' <<< "$report"
 
 # should resolve the alias to its canonical command
 ./codex-tools.ts doctor --json | jq -e '.preview and .command == "status"'

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -67,6 +67,23 @@ try {
     if (await run(cli, {env:{CHECK_PORT:'8000'}})) throw new Error('check failed');
   `;
   writeFileSync(
+    resolve(cwd, 'wrapper.mts'),
+    `
+    import { defineCommand, run } from '@tanaab/clikit';
+    declare const process: { exitCode: number };
+    process.exitCode = await run({
+      name:'tools',
+      commands:{exec:defineCommand({
+        description:'inspect forwarded arguments', forward:'required', options:{},
+        async run({forwarded, writeJsonLine, setExitCode}){
+          await writeJsonLine(forwarded);
+          setExitCode(7);
+        },
+      })},
+    });
+  `,
+  );
+  writeFileSync(
     resolve(cwd, 'package.json'),
     JSON.stringify({ name: 'consumer', version: '1.2.3' }),
   );
@@ -93,6 +110,7 @@ try {
       '--target',
       'ESNext',
       'check.mts',
+      'wrapper.mts',
     ],
     { cwd, stdio: 'inherit' },
   );
@@ -102,6 +120,13 @@ try {
     assert.equal(invoke('--port', '9000', '--json'), '9001\n');
     assert.equal(invoke(), '8001\n');
     assert.equal(invoke('--version'), 'v1.2.3\n');
+    const forwarded = ['two words', '', '--help', '--json', '--'];
+    const wrapper = spawnSync(runtime, ['wrapper.mts', 'exec', '--', ...forwarded], {
+      cwd,
+      encoding: 'utf8',
+    });
+    assert.equal(wrapper.status, 7, wrapper.stderr);
+    assert.deepEqual(JSON.parse(wrapper.stdout), forwarded);
   }
   for (const [executable, args, versionFlag, flags] of [
     [

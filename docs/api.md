@@ -34,6 +34,7 @@ Use this reference to configure a single command or [a command tree](commands.md
 | [`Option`](#option)                   | Type     | Define a flag, positional input or both, including its validation and fallback.       |
 | [`Values`](#values)                   | Type     | Derive the types of resolved values from an option map.                               |
 | [`Context`](#context)                 | Type     | Read resolved input, style the result and report diagnostics from a handler.          |
+| [`Diagnostic`](#diagnostic)           | Type     | Explain a problem, its consequences and the steps to resolve it.                      |
 | [`Runtime`](#runtime)                 | Type     | Replace process arguments, environment, streams or error handling for one invocation. |
 | [`Theme`](#theme)                     | Type     | Override the colors used for actions, targets and diagnostics.                        |
 | [`Block`](#block)                     | Type     | Write help as Markdown or preserve exact spacing with `literal`.                      |
@@ -92,7 +93,7 @@ This writes `hello Leia` and a newline to stdout. The returned status is `0`. In
 | --------- | ---------------------------------------------------------------------------------------------------- |
 | `0`       | The command completed or displayed help or a version.                                                |
 | `1`       | Invalid input, an unhandled error or an output failure. Input errors include a usage hint on stderr. |
-| `1`–`255` | An explicit failure code from `fail` or `onError`. Invalid failure codes fall back to `1`.           |
+| `1`–`255` | A status from `setExitCode`, `fail` or `onError`. Invalid failure codes fall back to `1`.            |
 
 ### `renderUsage`
 
@@ -153,6 +154,7 @@ Version detection starts at the entrypoint. In a checkout, it runs `git describe
 | Optional field | Effect                                                                                                                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`         | Internal identity. The CLI owns the public name.                                                                                                                                                   |
+| `forward`      | Set to `true` to collect arguments after `--` in `context.forwarded`. Use `'required'` to require at least one. See [Forward arguments](commands.md#forward-arguments).                            |
 | `aliases`      | Alternate spellings for a command in a [tree](#commandtree).                                                                                                                                       |
 | `json`         | Enable `--json` and `--no-json`. These override `<PREFIX>_JSON`. JSON skips `format`. Pass `--json` before help or version for a JSON envelope.                                                    |
 | `auto`         | Set to `true` to enable `--auto` for commands that prompt.                                                                                                                                         |
@@ -198,6 +200,11 @@ The handler receives `Context<O>`. Destructure the members you need.
 | `explicit`                        | Keys supplied on the command line, excluding environment values.                                                                                                                       |
 | `supplied`                        | A read-only set of keys supplied by arguments or the environment, including explicit false and zero.                                                                                   |
 | `auto`                            | Whether to skip routine prompts. JSON and unavailable interactive input enable it. Commands with prompts also check `--auto`, `<PREFIX>_AUTO`, `CI` and `NONINTERACTIVE`.              |
+| `forwarded`                       | The exact arguments after the first `--` when forwarding is enabled. Otherwise an empty array.                                                                                         |
+| `json`                            | Whether the caller requested one JSON result.                                                                                                                                          |
+| `setExitCode(code)`               | Select a status from 0 through 255 and keep running. An invalid value becomes 1.                                                                                                       |
+| `write(text)`                     | Stream text to stdout exactly as given. Await each write.                                                                                                                              |
+| `writeJsonLine(value)`            | Write one JSON value and a newline to stdout. Await each record.                                                                                                                       |
 | `debug(message)`                  | Write a scoped trace to stderr when enabled.                                                                                                                                           |
 | `warn(message)`, `error(message)` | Write a labeled diagnostic to stderr and continue. Neither changes the exit status.                                                                                                    |
 | `fail(message, code?)`            | Stop the handler and report one error. The default status is `1`.                                                                                                                      |
@@ -205,18 +212,26 @@ The handler receives `Context<O>`. Destructure the members you need.
 
 Debug selection checks `--debug`, the tool variable, `DEBUG` and finally `RUNNER_DEBUG=1`. Explicit off wins. Select a namespace with `--debug=merge` or a prefix with `DEBUG='tools:*'`. Exclude a match with `DEBUG='*,-merge'`.
 
+When streaming, choose text or JSON Lines and return no result. If `json` is true, return a single value instead. The runner waits for queued writes before it drains. Use `setExitCode(1)` to report a failed check while returning its findings, as in [Report a check result](commands.md#report-a-check-result).
+
+### `Diagnostic`
+
+Pass a message string or an object to `warn`, `error` or `fail`. Only `message` is required. Use `reason` for the cause, `impact` for what changes, `steps` for ordered recovery instructions and `link` for further help. Include only information safe to display.
+
+The [Codex Tools preview](../examples/codex-tools/plan.ts) warns before a sync and calls `fail(problem, 2)` for conflicting sources. Both print to stderr. A warning leaves the exit status alone. With `--json`, a handler failure also writes one object to stdout with `ok: false`, `status: 'error'`, `error` (the message), `exitCode` and any optional fields. Errors before argument parsing completes go to stderr only.
+
 ### `Runtime`
 
 Pass a second object to `run` to replace process inputs and hooks for one invocation. All fields are optional.
 
-| Field                          | Default or contract                                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `argv`, `env`                  | Arguments after the launcher and the process environment. Supplied values replace each input.       |
-| `entrypoint`                   | `process.argv[1]` for version detection.                                                            |
-| `interactive`                  | True when stdin and stderr are terminals.                                                           |
-| `stdout(text)`, `stderr(text)` | Write to the corresponding stream. Custom writers may return a promise.                             |
-| `onError(error)`               | Return `{ message, code }` synchronously or asynchronously. Explicit `fail` calls bypass this hook. |
-| `drain()`                      | Complete pending work before exit. A failed hook preserves an earlier failure.                      |
+| Field                          | Default or contract                                                                                                               |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `argv`, `env`                  | Arguments after the launcher and the process environment. Supplied values replace each input.                                     |
+| `entrypoint`                   | `process.argv[1]` for version detection.                                                                                          |
+| `interactive`                  | True when stdin and stderr are terminals.                                                                                         |
+| `stdout(text)`, `stderr(text)` | Write to the corresponding stream. Custom writers may return a promise.                                                           |
+| `onError(error)`               | Return a [diagnostic](#diagnostic) with a numeric `code` synchronously or asynchronously. Explicit `fail` calls bypass this hook. |
+| `drain()`                      | Complete pending work before exit. A failed hook preserves an earlier failure.                                                    |
 
 ### `Theme`
 
@@ -314,15 +329,17 @@ Pass the [result](#builtcli) of `buildCli<T>(sources)` to [`run`](#run). The sou
 
 Each helper describes one source. Include only the ones you need.
 
-| Helper                  | Input                                                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `source.flags(fields?)` | `--cache`, `--no-cache`, `--cache-root <path>`, `--refresh-cache` and mapped string flags such as `{ profile: 'app.profile' }`. |
-| `source.explicit()`     | A required file when the caller supplies `--config <file>`.                                                                     |
-| `source.env(fields?)`   | Prefixed `CACHE`, `CACHE_ROOT` and declared strings such as `{ PROFILE: 'app.profile' }`.                                       |
-| `source.user()`         | Optional `config.yaml` in the configuration directory.                                                                          |
-| `source.managed()`      | Optional tool-managed `config.json` in the same directory.                                                                      |
-| `source.system()`       | Optional `/etc/<name>/config.yaml` or `%ProgramData%/<name>/config.yaml` on Windows.                                            |
-| `source.file(path)`     | A required JSON or YAML file at the given priority.                                                                             |
+| Helper                  | Input                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `source.flags(fields?)` | `--no-cache` and optional string flags such as `{ profile: 'app.profile' }`.              |
+| `source.explicit()`     | A required file when the caller supplies `--config <file>`.                               |
+| `source.env(fields?)`   | Prefixed `CACHE`, `CACHE_ROOT` and declared strings such as `{ PROFILE: 'app.profile' }`. |
+| `source.user()`         | Optional `config.yaml` in the configuration directory.                                    |
+| `source.managed()`      | Optional tool-managed `config.json` in the same directory.                                |
+| `source.system()`       | Optional `/etc/<name>/config.yaml` or `%ProgramData%/<name>/config.yaml` on Windows.      |
+| `source.file(path)`     | A required JSON or YAML file at the given priority.                                       |
+
+Enabled settings flags appear in full help and the generated manual. Only the mappings you declare create flags such as `--profile`.
 
 The final definition supplies `name` and an optional `envPrefix`. Its `configDir` takes precedence over `<PREFIX>_CONFIG_DIR` when the environment source is active. The fallback is `~/.<name>`. Settings flags stop at `--`. Reserve their names in the launcher and keep command-specific options in command definitions.
 
@@ -340,7 +357,7 @@ Annotate a separate handler with `ConfigContext<typeof inputs, Settings>` to add
 
 Follow the [Cloud provider](../examples/codex-tools/sources.ts) to register a provider under `providers` and enable it in `commandSources`. Its `discover()` returns a command map. Its `load(path)` receives the canonical path and returns a handler or module. Check that the path is still supported and use trusted imports. Keep secrets out of descriptions, defaults and revision strings.
 
-Discovery metadata lives under `<configDir>/cache` by default. A cold run discovers immediately. After output, clikit checks each provider’s optional `revision()` string and rediscovers changed or unversioned providers. A failed refresh warns on stderr and keeps the prior catalog. Set `cache: false` to skip disk caching. Give different installations or workspaces distinct cache roots if their providers differ.
+Discovery metadata lives under `<configDir>/cache` by default. Set `cacheRoot` in a `buildCli` layer or `cache-root` in a settings file to change the directory. A cold run discovers immediately. After output, clikit checks each provider’s optional `revision()` string and rediscovers changed or unversioned providers. A failed refresh warns on stderr and keeps the prior catalog. Set `cache: false` to skip disk caching. Give different installations or workspaces distinct cache roots if their providers differ.
 
 ### `BuiltCli`
 

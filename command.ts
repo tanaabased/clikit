@@ -30,6 +30,15 @@ type Example = {
   command: string;
 };
 
+/** explain a problem, its consequences and the steps to resolve it. */
+export interface Diagnostic {
+  message: string;
+  reason?: string;
+  impact?: string;
+  steps?: readonly string[];
+  link?: string;
+}
+
 /** read resolved input, style the result and report diagnostics from a handler. */
 export interface Context<O extends Options> {
   options: Values<O>;
@@ -37,12 +46,17 @@ export interface Context<O extends Options> {
   path: readonly string[];
   globals: Values<Options>;
   auto: boolean;
+  json: boolean;
+  forwarded: readonly string[];
+  setExitCode(code: number): void;
+  write(text: string): Promise<void>;
+  writeJsonLine(value: unknown): Promise<void>;
   supplied: ReadonlySet<keyof O>;
   explicit: ReadonlySet<keyof O>;
   debug(message: string): void;
-  warn(message: string): void;
-  error(message: string): void;
-  fail(message: string, code?: number): never;
+  warn(problem: string | Diagnostic): void;
+  error(problem: string | Diagnostic): void;
+  fail(problem: string | Diagnostic, code?: number): never;
   style: Record<
     'bold' | 'dim' | 'italic' | 'action' | 'target' | 'success' | 'warning' | 'error',
     (text: string) => string
@@ -62,6 +76,7 @@ export interface Command<O extends Options, Result = string> {
   examples?: readonly Example[];
   notes?: readonly Block[];
   fullHelp?: Block;
+  forward?: boolean | 'required';
   json?: boolean;
   auto?: boolean;
   run(context: Context<O>): Result | Promise<Result>;
@@ -87,7 +102,7 @@ export interface Runtime {
   env?: Readonly<Record<string, string | undefined>>;
   stdout?(text: string): Awaitable<void>;
   stderr?(text: string): Awaitable<void>;
-  onError?(error: unknown): Awaitable<{ message: string; code: number }>;
+  onError?(error: unknown): Awaitable<Diagnostic & { code: number }>;
   drain?(): Awaitable<void>;
 }
 
@@ -117,5 +132,6 @@ export type Definition = Omit<Cli<Options, unknown>, 'command'> & {
   command: Omit<Command<Options, unknown>, 'run' | 'format'>;
   children?: Readonly<Record<string, { description?: Block; aliases?: readonly string[] }>>;
   globals?: Options;
+  configuration?: Readonly<Record<string, string>>;
   path?: readonly string[];
 };

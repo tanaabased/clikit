@@ -35,7 +35,33 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
   const data: Data = {};
   const args: string[] = [];
   let file: string | undefined;
-  let refresh = false;
+  const configuration: Record<string, string> = {};
+  if (explicit) configuration['--config <file>'] = 'read CLI settings from a JSON or YAML file.';
+  if (flags) {
+    configuration['--no-cache'] =
+      'discover commands without reading or writing the cache for this run.';
+    for (const [name, path] of Object.entries(flags)) {
+      if (
+        !/^[a-z][a-z0-9-]*$/.test(name) ||
+        [
+          'cache',
+          'no-cache',
+          'cache-root',
+          'refresh-cache',
+          'config',
+          'version',
+          'help',
+          'auto',
+          'debug',
+          'json',
+          'no-json',
+        ].includes(name) ||
+        path === 'cacheRoot'
+      )
+        throw new Error('invalid settings flag: --' + name);
+      configuration['--' + name + ' <value>'] = 'set `' + path + '` for this run.';
+    }
+  }
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
     if (token === '--') {
@@ -51,15 +77,17 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
       return raw;
     };
     if (explicit && flag === '--config') file = value();
-    else if (flags && token === '--refresh-cache') refresh = true;
     else if (flags && token === '--no-cache') data.cache = false;
-    else if (flags && flag === '--cache') data.cache = token === flag ? true : value();
-    else if (flags && flag === '--cache-root') data.cacheRoot = value();
     else if (flags && token.startsWith('--') && Object.hasOwn(flags, name))
       assign(data, flags[name]!, value());
     else args.push(token);
   }
-  return { argv: args, data, file, refresh };
+  return {
+    argv: args,
+    data,
+    file,
+    configuration: Object.keys(configuration).length ? configuration : undefined,
+  };
 }
 
 async function read(path: string, optional: boolean) {
@@ -244,6 +272,6 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
     layers,
     objects,
     argv: control.argv,
-    refresh: control.refresh,
+    configuration: control.configuration,
   };
 }
