@@ -14,13 +14,12 @@ import { freeze, mergeFields } from './merge.js';
 import { readSources, staticSources } from './sources.js';
 import type {
   BuiltCli,
-  CliSource,
+  Sources,
   CommandProvider,
   Data,
   Layer,
   Settings,
   ConfiguredTree,
-  Reader,
 } from './types.js';
 
 function register(
@@ -83,11 +82,9 @@ function definition<T>(
 
 // Contextually type inline handlers first, while accepting existing typed command maps.
 /** assemble a CLI from sources listed in descending order of priority. */
-export function buildCli<T = Data>(
-  sources: readonly (Reader | Layer<T, ConfiguredTree<T>>)[],
-): BuiltCli<T>;
-export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T>;
-export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T> {
+export function buildCli<T = Data>(sources: Sources<T, ConfiguredTree<T>>): BuiltCli<T>;
+export function buildCli<T = Data>(sources: Sources<T>): BuiltCli<T>;
+export function buildCli<T = Data>(sources: Sources<T>): BuiltCli<T> {
   return {
     builtins(runtime) {
       const { defaults, name, objects, controls } = staticSources(sources, runtime);
@@ -166,8 +163,8 @@ export function buildCli<T = Data>(sources: readonly CliSource<T>[]): BuiltCli<T
           },
         };
       }
-      const cli = assemble(cache.entries);
-      return { cli, argv, config, finish: () => cache.finish(assemble) };
+      const { load, ...cli } = assemble(cache.entries);
+      return { cli, load, argv, config, finish: () => cache.finish(assemble) };
     },
   };
 }

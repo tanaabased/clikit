@@ -27,7 +27,7 @@ Run `bun install --frozen-lockfile` and `bun run test`. Check the installed pack
 
 Contributor guides live in `docs/contributing/`.
 
-- Before editing the README, authoring guide or API reference, read [Write a README](docs/contributing/readme.md).
+- Before editing the README, single-command or multi-command guide, or API reference, read [Write a README](docs/contributing/readme.md).
 - Before changing module boundaries, exports or file layout, read [Design a TypeScript or JavaScript module](docs/contributing/typescript-module.md).
 - Before changing a TypeScript command or its help, read [Build a TypeScript or JavaScript CLI](docs/contributing/typescript-cli.md).
 - Before changing Bash or PowerShell starters, read [Build a shell CLI](docs/contributing/shell-cli.md).

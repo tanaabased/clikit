@@ -41,6 +41,7 @@
     "lint": "bun run lint:eslint && bun run format:check && bun run docs:check",
     "typecheck": "bun run --bun tsc --noEmit",
     "build": "bun scripts/build.ts",
+    "benchmark": "bun run build && bun scripts/benchmark.ts",
     "test": "bun run --bun mocha \"{config,help,input,runtime}/**/*.spec.ts\"",
     "test:package": "bun scripts/test-package.ts",
     "leia": "bun ./node_modules/.bin/leia",

@@ -52,6 +52,22 @@ describe('help', () => {
       assert.doesNotMatch(view, /--source/);
     }
   });
+  it('should show the minimum list size in forms, help and the manual', () => {
+    const list = (minItems: number) =>
+      ({
+        name: 'join',
+        command: {
+          description: 'join files',
+          options: { input: { type: 'list', description: 'input', default: [], minItems } },
+          forms: [{ required: ['input'], optional: [], outcome: 'join files' }],
+        },
+      }) as const;
+    const cli = list(2);
+    for (const text of [renderUsage(cli), renderHelp(cli, 'full'), renderMarkdown(cli)])
+      assert.match(text, /--input <value> --input <value>\.\.\./);
+    assert.match(renderHelp(list(1), 'full'), /at least 1 value\./);
+  });
+
   it('should separate flags for distinct operations and use the preferred form first', () => {
     const cli = {
       name: 'inspect',

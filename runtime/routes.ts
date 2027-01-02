@@ -1,6 +1,6 @@
 import type { Command, Context, Definition, HandlerSource } from '../command.js';
 import type { Options } from '../input/options.js';
-import { describe, key } from '../input/definition.js';
+import { describe, key, settingWidth } from '../input/definition.js';
 import { UsageError } from '../input/parse.js';
 import { namespace } from './namespace.js';
 
@@ -138,6 +138,11 @@ export function route(root: Source, args: readonly string[]) {
     if (token === undefined || ['-h', '--help', '-V', '--version'].includes(token))
       return { cli: current(), argv: [...argv, token ?? '-h'] };
     if (token.startsWith('-')) {
+      const width = settingWidth('configuration' in root ? root.configuration : undefined, token);
+      if (width) {
+        i += width - 1;
+        continue;
+      }
       const flag = token.split('=', 1)[0]!;
       if (!flags.has(flag)) throw new RouteError('unknown option ' + flag, current());
       argv.push(token);

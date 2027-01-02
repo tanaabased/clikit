@@ -140,7 +140,7 @@ In a local benchmark, growing from 10 to 1,500 commands added **0.6 ms** to the 
 |    1,000 |                     20.3 ms |
 |    1,500 |                     20.5 ms |
 
-We ran the same command in 31 fresh processes per size using Bun 1.4.4 on Apple silicon. Each process read a [prebuilt command manifest](docs/commands.md#cache-the-command-tree) and [loaded only the selected handler](docs/commands.md#load-the-handler-on-demand). The timings include process startup and exclude manifest generation.
+We ran the same command in 31 fresh processes per size using Bun 1.4.4 on Apple silicon. Each process read a [prebuilt command manifest](docs/commands.md#cache-the-command-tree) and [loaded only the selected handler](docs/commands.md#load-the-handler-on-demand). The timings include process startup and exclude manifest generation. Run `bun run benchmark` in a [checkout](CONTRIBUTING.md#install) to [repeat the measurement](scripts/benchmark.ts) on your machine.
 
 ## Security
 

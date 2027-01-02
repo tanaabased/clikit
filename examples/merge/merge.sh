@@ -27,7 +27,10 @@ fi
 fail() { printf '%serror%s: %s\n' "$err" "$ereset" "$1" >&2; exit 1; }
 
 switch_value() {
-  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  case "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on|enabled) echo on ;;
     0|false|no|off|disabled|'') echo off ;;
     *) fail "expected on or off for $2" ;;

@@ -59,6 +59,16 @@ try {
         parseApp(data) { return {profile:String(data.profile)}; },
       }
     ]);
+    const prepared = await configured.prepare({argv:['report']});
+    renderMarkdown(prepared.cli);
+    if (false) {
+      // @ts-expect-error A prepared manual has no dispatch context.
+      await run(prepared.cli);
+      // @ts-expect-error Only the final definition accepts global options.
+      buildCli([{ globals: {} }, tree]);
+      // @ts-expect-error Only the final definition validates product data.
+      buildCli([{ parseApp: () => ({}) }, tree]);
+    }
     const existing = buildCli([tree]);
     if (!(await existing.prepare()).cli.commands.network) throw new Error('lost existing command');
     let report = '';
@@ -114,7 +124,25 @@ try {
     ],
     { cwd, stdio: 'inherit' },
   );
+  writeFileSync(
+    resolve(cwd, 'pipe.mjs'),
+    `
+    import {run} from '@tanaab/clikit';
+    process.exitCode = await run({
+      name:'pipe', command:{description:'stream',options:{},run(){return 'x'.repeat(2_000_000)}},
+    },{drain(){process.stderr.write('drained\\n')}});
+  `,
+  );
   for (const runtime of ['node', 'bun']) {
+    const pipe = spawnSync(
+      'bash',
+      ['-o', 'pipefail', '-c', '"$1" pipe.mjs | head -c 1', 'pipe', runtime],
+      { cwd, encoding: 'utf8' },
+    );
+    assert.equal(pipe.status, 1, pipe.stderr);
+    assert.equal(pipe.stdout, 'x');
+    assert.match(pipe.stderr, /EPIPE.*\ndrained\n$/);
+    assert.doesNotMatch(pipe.stderr, /Unhandled/);
     const invoke = (...args: string[]) =>
       execFileSync(runtime, ['check.mts', ...args], { cwd, encoding: 'utf8' });
     assert.equal(invoke('--port', '9000', '--json'), '9001\n');

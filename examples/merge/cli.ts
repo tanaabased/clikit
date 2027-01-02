@@ -61,9 +61,7 @@ export const command = defineCommand({
   run({ options, debug, warn }) {
     const { input, arrays, compact } = options;
     debug(`files=${input.length} arrays=${arrays}`);
-    if (new Set(input).size < input.length)
-      warn('a file appears more than once. repeated inputs are merged in order.');
-    return combine(input, arrays, compact);
+    return combine(input, arrays, compact, warn);
   },
 });
 

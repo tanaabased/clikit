@@ -23,7 +23,10 @@ fail() {
 }
 
 switch_value() {
-  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  case "$(printf '%s' "$value" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on|enabled) printf 'on' ;;
     ''|0|false|no|off|disabled) printf 'off' ;;
     *) fail "expected on or off for $2" ;;
@@ -94,7 +97,8 @@ ${tty_tp}OPTIONS:${tty_reset}
 
   ${tty_bold}--json${tty_reset}
 
-  print the count as JSON without prompting. defaults to off.
+  print the count as JSON without prompting. overrides ${tty_dim}TANAAB_JSON${tty_reset}.
+  use ${tty_dim}--no-json${tty_reset} to restore text output. defaults to off.
 
   ${tty_bold}--debug${tty_reset}
 
@@ -143,7 +147,7 @@ EOF_HELP
 }
 
 items=()
-json=0
+json="${TANAAB_JSON-0}"
 auto="${TANAAB_AUTO-}"
 force="${TANAAB_FORCE-}"
 debug=0
@@ -156,6 +160,7 @@ while (( $# )); do
     --version) show_version; exit 0 ;;
     --auto) auto=1 ;;
     --json) json=1 ;;
+    --no-json) json=0 ;;
     --json=*) json="${1#*=}" ;;
     --auto=*) auto="${1#*=}" ;;
     --force) force=1 ;;

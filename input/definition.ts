@@ -8,6 +8,20 @@ export function key(value: string) {
   return value.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 }
 
+// Keep settings in the argument stream until the parser reaches them. Removing
+// them earlier can join a value-taking flag to an unrelated positional argument.
+export function settingWidth(configuration: Definition['configuration'], token: string) {
+  if (!configuration || !token.startsWith('--')) return 0;
+  const flag = token.split('=', 1)[0]!;
+  if (token === '--no-cache' && Object.hasOwn(configuration, token)) return 1;
+  if (
+    Object.hasOwn(configuration, flag + ' <value>') ||
+    Object.hasOwn(configuration, flag + ' <file>')
+  )
+    return token === flag ? 2 : 1;
+  return 0;
+}
+
 export function describe(cli: Definition) {
   const { command } = cli;
   if (!command || 'commands' in cli) throw new Error('expected a single root command');

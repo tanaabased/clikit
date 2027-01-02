@@ -44,17 +44,39 @@ NO_COLOR=1 ./merge.ts -h | grep -Fx '  merge [options] <file> <file>...'
 ./merge.sh --help | grep -F MERGE_INPUT
 pwsh -NoProfile -File ./merge.ps1 -Help | grep -F MERGE_INPUT
 
-# should keep diagnostics separate from the merged document
-./merge.ts --debug base.json base.json | jq -e '.service.port == 3000'
+# should keep duplicate warnings and debug messages out of the JSON in every launcher
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+check_merge() {
+  NO_COLOR=1 "$@" base.json base.json 2>"$log" | jq -se 'length == 1 and .[0].service.port == 3000'
+  grep -F 'debug merge: files=2' "$log"
+  grep -F 'warning: a file appears more than once' "$log"
+}
+check_merge ./merge.ts --debug
+check_merge ./merge.sh --debug
+check_merge pwsh -NoProfile -File ./merge.ps1 -Debug
 
 # should reject mixing positional files with named sources
-if ./merge.ts base.json --input local.json; then exit 1; fi
+check_mixed() {
+  code=0
+  message=$(NO_COLOR=1 "$@" 2>&1 >/dev/null) || code=$?
+  test "$code" -eq 1
+  grep -F 'error: use either' <<< "$message"
+}
+check_mixed ./merge.ts base.json --input local.json
+check_mixed ./merge.sh base.json --input local.json
+check_mixed pwsh -NoProfile -File ./merge.ps1 base.json -Source local.json
 
 # should reject missing files and show the root usage in all three launchers
-if message=$(./merge.ts 2>&1); then exit 1; fi
-grep -F 'try merge -h' <<< "$message"
-if message=$(./merge.sh 2>&1); then exit 1; fi
-grep -F 'try ./merge.sh -h' <<< "$message"
-if message=$(pwsh -NoProfile -File ./merge.ps1 2>&1); then exit 1; fi
-grep -F 'try ./merge.ps1 -h' <<< "$message"
+check_missing() {
+  hint="$1"
+  shift
+  code=0
+  message=$(NO_COLOR=1 "$@" 2>&1 >/dev/null) || code=$?
+  test "$code" -eq 1
+  grep -F "$hint" <<< "$message"
+}
+check_missing 'try merge -h' ./merge.ts
+check_missing 'try ./merge.sh -h' ./merge.sh
+check_missing 'try ./merge.ps1 -h' pwsh -NoProfile -File ./merge.ps1
 ```

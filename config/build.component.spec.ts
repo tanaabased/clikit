@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { run, type Options } from '../index.js';
 import { renderMarkdown } from '../docs.js';
 import {
@@ -212,6 +213,73 @@ app:
     assert.equal((await invoke(cli, ['status'])).status, 1);
     assert.deepEqual(readdirSync(dir), []);
   });
+  it('should never fill a missing option value across a settings flag', async () => {
+    let calls = 0;
+    const field = { type: 'string', description: 'package', short: 'p', required: true } as const;
+    const cli = buildCli([
+      source.flags({ profile: 'app.profile' }),
+      source.explicit(),
+      {
+        name: 'tool',
+        json: true,
+        globals: { dir: { type: 'string', description: 'dir' } },
+        commands: {
+          verify: {
+            description: 'verify',
+            options: { package: field },
+            load() {
+              calls++;
+              return () => 'ok';
+            },
+          },
+        },
+      },
+    ]);
+    const settings = file('demo.json', '{}');
+    for (const flags of [
+      ['--profile', 'team'],
+      ['--profile=team'],
+      ['--config', settings],
+      ['--no-cache'],
+    ]) {
+      for (const argv of [
+        ['verify', '--package', ...flags, 'other'],
+        ['verify', '-p', ...flags, 'other'],
+        ['--dir', ...flags, 'other', 'verify', '-p', 'pkg'],
+      ]) {
+        const result = await invoke(cli, [...argv, '--json']);
+        assert.equal(result.status, 1);
+        assert.match(JSON.parse(result.out).error, /requires a value/);
+      }
+    }
+    assert.equal(calls, 0);
+    assert.equal(
+      (await invoke(cli, ['--profile', 'team', 'verify', '--no-cache', '-p', 'pkg'])).out,
+      'ok\n',
+    );
+  });
+
+  it('should drop origins below replaced objects and keyed records', async () => {
+    const cli = buildCli([
+      { app: { child: null, servers: [{ id: 1, auth: 'off' }] } },
+      {
+        ...defaults,
+        keyedArrays: ['app.servers'],
+        app: { child: { port: 2 }, servers: [{ id: 1, auth: { key: 'a' }, port: 80 }] },
+      },
+    ]);
+    const { config } = await cli.prepare();
+    assert.equal(config.origin('app.child.port'), undefined);
+    assert.equal(config.origin('app.servers.0.auth.key'), undefined);
+    assert.equal(config.origin('app.servers.0.port'), 'defaults');
+    assert.equal(config.origin('app.child'), 'source 1');
+  });
+
+  it('should reject launcher-only fields in earlier sources at runtime', async () => {
+    const layer = { app: {}, globals: {} };
+    await assert.rejects(buildCli([layer, defaults]).prepare(), /globals.*final/);
+  });
+
   it('should reject settings flags that shadow global, nested or discovered flags', async () => {
     const flags = source.flags({ profile: 'app.profile' });
     const field = { type: 'string', description: 'profile' } as const;
@@ -489,6 +557,48 @@ app:
     assert.equal(result.status, 7);
     assert.match(result.err, /warning: command cache refresh failed/);
   });
+  it('should bypass cache reads and writes regardless of source order', async () => {
+    const { base, change, cache } = fixture();
+    for (const sources of [
+      [source.env(), source.flags()],
+      [source.flags(), source.env()],
+    ]) {
+      const cli = buildCli([...sources, base]);
+      change('cloud');
+      await invoke(cli, ['status']);
+      const before = readFileSync(cache(), 'utf8');
+      change('other');
+      assert.equal(
+        (await invoke(cli, ['other', '--no-cache'], { TOOL_CACHE: '1' })).out,
+        'other\n',
+      );
+      assert.equal(readFileSync(cache(), 'utf8'), before);
+    }
+  });
+
+  it('should preserve a live cache lock and recover after its owner exits', async () => {
+    const { cli, cache, change } = fixture();
+    await invoke(cli, ['status']);
+    const path = cache();
+    const lock = path + '.lockdir';
+    mkdirSync(lock);
+    const active = join(lock, process.pid + '.active');
+    writeFileSync(active, '');
+    const before = readFileSync(path, 'utf8');
+    change('later');
+    assert.equal((await invoke(cli, ['status'])).err, '');
+    assert.equal(readFileSync(path, 'utf8'), before);
+    rmSync(active);
+    const child = spawnSync(process.execPath, ['-e', 'console.log(process.pid)'], {
+      encoding: 'utf8',
+    });
+    assert.equal(child.status, 0);
+    writeFileSync(join(lock, child.stdout.trim() + '.dead'), '');
+    assert.equal((await invoke(cli, ['status'])).err, '');
+    assert.equal((await invoke(cli, ['later'])).out, 'later\n');
+    assert.deepEqual(readdirSync(dir), [basename(path)]);
+  });
+
   it('should prevent a slow writer replacing a newer catalog', async () => {
     const { cli, change } = fixture();
     const stale = await cli.prepare();

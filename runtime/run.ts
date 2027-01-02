@@ -33,9 +33,26 @@ function enabled(namespace: string, value: string) {
 
 function writer(stream: NodeJS.WriteStream) {
   return (text: string) =>
-    new Promise<void>((resolve, reject) =>
-      stream.write(text, (error) => (error ? reject(error) : resolve())),
-    );
+    new Promise<void>((resolve, reject) => {
+      // Node also emits 'error' after invoking the write callback on a broken pipe.
+      const failed = (error: Error) => reject(error);
+      const detach = () => stream.off('error', failed);
+      stream.once('error', failed);
+      try {
+        stream.write(text, (error) => {
+          if (error) {
+            setImmediate(detach);
+            reject(error);
+          } else {
+            detach();
+            resolve();
+          }
+        });
+      } catch (error) {
+        detach();
+        reject(error);
+      }
+    });
 }
 
 /** dispatch one invocation and return its exit status after pending writes finish. */
@@ -122,10 +139,13 @@ export async function run(
         );
         return preview;
       }
-      root = prepared.cli;
+      root = { ...prepared.cli, load: prepared.load };
       display.theme = root.theme;
     }
-    const { cli, argv } = route(root, prepared?.argv ?? args);
+    const { cli, argv } = route(
+      root,
+      prepared && !prepared.cli.configuration ? prepared.argv : args,
+    );
     selected = cli;
     return { cli, input: parse(cli, argv, env) };
   }
