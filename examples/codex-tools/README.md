@@ -52,6 +52,12 @@ report="$(bun configured.ts cloud verify --json)" || code=$?
 test "$code" -eq 1
 jq -se 'length == 1 and .[0].exitCode == 1 and .[0].error == "--package is required"' <<< "$report"
 
+# should reject a missing package directory before a settings flag
+code=0
+report="$(bun configured.ts cloud verify --package --no-cache cloud.config.js --json)" || code=$?
+test "$code" -eq 1
+jq -e '.error == "--package requires a value"' <<< "$report"
+
 # should keep the CLI settings file separate from the positional Cloud config
 bun configured.ts --config preview.yaml cloud verify build.yaml --package ./pkg --json |
   jq -e '.command == "cloud verify" and .values.config == "build.yaml"'

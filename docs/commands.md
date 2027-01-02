@@ -1,4 +1,27 @@
+<!--
+model-template: readme-companion.md.mtpl.txt
+model-template-partials: [readme-companion-standard.md.mtpl.txt]
+model-template-instructions: https://github.com/tanaabased/canon/blob/main/skills/render-model-template/SKILL.md#workflow
+-->
+
 # Build a multi-command CLI
+
+Use a command tree to share flags and help across related commands. Add settings and command providers when installations need different commands.
+
+[Back to the README](../README.md)
+
+- [Choose a starting point](#choose-a-starting-point)
+- [Register commands](#register-commands)
+- [Report a check result](#report-a-check-result)
+- [Forward arguments](#forward-arguments)
+- [Load the handler on demand](#load-the-handler-on-demand)
+- [Write help once](#write-help-once)
+- [Cache the command tree](#cache-the-command-tree)
+- [Load settings and command providers](#load-settings-and-command-providers)
+
+<!-- model-template-partial: readme-companion-standard.md.mtpl.txt -->
+
+## Choose a starting point
 
 Start with the [Codex Tools pilot](../examples/codex-tools/README.md). From the checkout root, run the following commands. The pilot only prints plans.
 
@@ -8,8 +31,6 @@ bun examples/codex-tools/codex-tools.ts cloud -h
 bun examples/codex-tools/codex-tools.ts cloud verify --help
 bun examples/codex-tools/codex-tools.ts --json cloud verify --package ./pkg
 ```
-
-## Choose a starting point
 
 For one command, start with [Merge](../examples/merge/cli.ts). For a group of commands, copy the [Codex Tools launcher](../examples/codex-tools/codex-tools.ts) and replace its [command map](../examples/codex-tools/commands.ts). Start with the [cached launcher](../examples/codex-tools/cached.ts) when a large catalog would otherwise require importing many files on every invocation.
 
@@ -244,3 +265,5 @@ Use `config.origin('app.profile')` to inspect which source supplied a value. Pas
 Register providers in code. Give each a stable ID in `providers` and list the enabled IDs in `commandSources`. The [Cloud provider](../examples/codex-tools/sources.ts) imports definitions during discovery and checks the selected path before importing the handler. Supply a revision that changes whenever the metadata changes, including changes to any imported help. Omit it to rediscover after every invocation.
 
 In a settings file, use `command-sources: []` to disable all optional commands. The built-in commands stay available. With `source.flags()` enabled, run `tools --no-cache -h` to discover commands immediately without reading or updating the saved catalog. A normal run refreshes changed providers after output for the next invocation.
+
+<!-- /model-template-partial -->

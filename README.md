@@ -14,35 +14,52 @@ model-template-instructions: https://github.com/tanaabased/canon/blob/main/skill
 </p>
 
 <p align="center">
-  Change a flag’s default once. Get the same value in your command, terminal help and Markdown manual.
+  A kit for building consistent CLIs in TypeScript, Bash and PowerShell.
+  Give every tool the same conventions for flags, help, errors and output.
 </p>
 
 <p align="center">
   <a href="https://github.com/tanaabased/clikit/tree/main"><img src="https://img.shields.io/badge/DEV-main-blue" alt="clikit development branch" /></a>
+  <a href="https://github.com/tanaabased/clikit/actions/workflows/pr-examples-tests.yml?query=event%3Apull_request"><img src="https://img.shields.io/github/actions/workflow/status/tanaabased/clikit/pr-examples-tests.yml?event=pull_request&amp;label=LEIA" alt="clikit examples tested with Leia" /></a>
+</p>
+
+<p align="center">
+  <a href="#usage"><img src="https://img.shields.io/badge/TYPESCRIPT-Bun%20%2B%20Node.js-6f42c1" alt="TypeScript library for Bun and Node.js" /></a>
+  <a href="starters/items.sh"><img src="https://img.shields.io/badge/STARTER-Bash-6f42c1" alt="Bash starter" /></a>
+  <a href="starters/items.ps1"><img src="https://img.shields.io/badge/STARTER-PowerShell-6f42c1" alt="PowerShell starter" /></a>
 </p>
 
 ## Overview
 
-Choose a starter based on the number of commands and where they need to run.
+Once people learn one of your tools, they know how to explore the next. They can skim quick help for the common case, open the full reference for examples or send JSON to a script.
 
-- **Multiple commands or operating systems** — write TypeScript in Bun. You can also run the built JavaScript on Node.js. See how to [resolve a port](examples/port-command.ts) or [count items and return JSON](examples/items.ts).
-- **One operating system, one simple command** — copy the [Bash](starters/items.sh) or [PowerShell](starters/items.ps1) starter and adapt its options, help and handler. Both scripts run without Bun.
+For a simple command on one operating system, copy a standalone [Bash or PowerShell starter](docs/authoring.md#start-from-a-shell-script). For a cross-platform CLI, use the TypeScript library with Bun or Node.js. You define the commands and write their handlers. clikit parses input, generates help and runs the selected command.
 
-Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands, aliases and help at each level. It prints a plan without changing your installation. Start with the [configured launcher](docs/commands.md#load-settings-and-command-providers) to load settings and discover optional commands. If a settings file is broken, `--help` still lists built-in commands.
-
-For scripts, enable [JSON output](docs/api.md#diagnostic) to return one result on stdout, even for an unknown command or invalid option. Warnings and usage hints go to stderr.
+- **[Keep startup fast as you add commands](#performance).** Even with 1,500 commands, clikit can show help without loading a single command handler.
+- **[Write help once](docs/authoring.md#write-the-help).** Generate usage, quick help (`-h`), full help (`--help`) and a Markdown manual from the same command definition. Write longer explanations and examples in Markdown.
+- **[Make inputs predictable](docs/authoring.md#accept-files-and-options).** Declare typed flags and positional arguments. Explicit values override environment variables, which override defaults.
+- **[Keep JSON clean](docs/commands.md#report-a-check-result).** Return one result for both formatted terminal output and `--json`. Warnings and [recovery steps](docs/api.md#diagnostic) go to stderr so scripts can read stdout directly.
+- **[Group related commands](examples/codex-tools/README.md).** Share flags, give commands aliases and show help at each level. The Codex Tools preview shows how `cloud` groups `package` and `verify`.
+- **[Choose which commands to load](docs/commands.md#load-settings-and-command-providers).** Layer flags, environment variables and JSON or YAML files in the order you choose. Enable optional commands per installation. Built-in help stays available even if a settings file breaks.
 
 ## Documentation
 
-- [Installation](#installation)
-- [Quickstart](#quickstart)
-- [Write a command](docs/authoring.md)
-- [Build a multi-command CLI](docs/commands.md)
-- [API reference](docs/api.md) · [Commands and output](docs/api.md#tanaabclikit) · [Manuals and manifests](docs/api.md#tanaabclikitdocs) · [Configuration](docs/api.md#tanaabclikitconfig)
-- [Merge in Bun, Bash and PowerShell](examples/merge/README.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
-- [Security](#security)
+1. [Installation](#installation)
+2. [Quickstart](#quickstart)
+3. [Usage](#usage)
+4. [Write a single-command CLI](docs/authoring.md)
+5. [Build a multi-command CLI](docs/commands.md)
+6. [Merge in Bun, Bash and PowerShell](examples/merge/README.md)
+7. [API reference](docs/api.md)
+   1. [<ins>Commands and output</ins>](docs/api.md#tanaabclikit)
+   2. [<ins>Manuals and manifests</ins>](docs/api.md#tanaabclikitdocs)
+   3. [<ins>Configuration</ins>](docs/api.md#tanaabclikitconfig)
+8. [Performance](#performance)
+9. [Issues, questions and support](#issues-questions-and-support)
+10. [Contributing](CONTRIBUTING.md)
+11. [Changelog](#changelog)
+12. [Security](#security)
+13. [License](#license)
 
 ## Quickstart
 
@@ -57,6 +74,9 @@ bun examples/port.ts -h
 
 # should explain PORT and show a runnable example
 bun examples/port.ts --help
+
+# should show the arguments for a nested command without running it
+bun examples/codex-tools/codex-tools.ts cloud verify --help
 ```
 
 ## Installation
@@ -110,9 +130,33 @@ bun -e 'import { renderMarkdown } from "@tanaab/clikit/docs"; import { cli } fro
 
 <!-- /model-template-partial -->
 
+## Performance
+
+In a local benchmark, growing from 10 to 1,500 commands added **0.6 ms** to the median time to first output.
+
+| Commands | Median time to first output |
+| -------: | --------------------------: |
+|       10 |                     19.9 ms |
+|    1,000 |                     20.3 ms |
+|    1,500 |                     20.5 ms |
+
+We ran the same command in 31 fresh processes per size using Bun 1.4.4 on Apple silicon. Each process read a [prebuilt command manifest](docs/commands.md#cache-the-command-tree) and [loaded only the selected handler](docs/commands.md#load-the-handler-on-demand). The timings include process startup and exclude manifest generation. Run `bun run benchmark` in a [checkout](CONTRIBUTING.md#install) to [repeat the measurement](scripts/benchmark.ts) on your machine.
+
 ## Security
 
-[Report a vulnerability privately](SECURITY.md). Keep the details out of public issues and pull requests.
+[Report a vulnerability privately](SECURITY.md#reporting-a-vulnerability). Keep the details out of public issues and pull requests.
+
+## Issues, questions and support
+
+[Search GitHub Issues](https://github.com/tanaabased/clikit/issues) for existing reports and answers. To report a bug or request a feature, [open an issue](https://github.com/tanaabased/clikit/issues/new/choose).
+
+## Changelog
+
+See the [changelog](CHANGELOG.md) for changes and [GitHub Releases](https://github.com/tanaabased/clikit/releases) for published versions.
+
+## Maintainers
+
+- [@pirog](https://github.com/pirog)
 
 ## Contributors
 
@@ -121,3 +165,7 @@ bun -e 'import { renderMarkdown } from "@tanaab/clikit/docs"; import { cli } fro
 </a>
 
 Made with [contrib.rocks](https://contrib.rocks).
+
+## License
+
+clikit is available under the [MIT License](LICENSE).

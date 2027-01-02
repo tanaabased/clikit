@@ -1,6 +1,6 @@
 import type { Cli, Definition } from '../command.js';
 import type { Options, Values } from './options.js';
-import { describe, key, minimum, type Field } from './definition.js';
+import { describe, key, minimum, settingWidth, type Field } from './definition.js';
 
 export function switchValue(value: string): boolean | undefined {
   const key = value.trim().toLowerCase();
@@ -43,12 +43,13 @@ function resolve(field: Field, raw: string | string[] | undefined) {
           ?.split(',')
           .map((item) => item.trim())
           .filter(Boolean) ?? [...option.default]);
-    if (items.length < minimum(option))
+    const min = minimum(option);
+    if (items.length < min) {
+      const noun = (position ? metavar + ' argument' : 'value') + (min === 1 ? '' : 's');
       throw new UsageError(
-        'expected at least ' +
-          minimum(option) +
-          (position ? ' ' + metavar + ' arguments' : ' values for ' + label),
+        'expected at least ' + min + ' ' + noun + (position ? '' : ' for ' + label),
       );
+    }
     return items;
   }
   if (Array.isArray(raw)) {
@@ -117,6 +118,11 @@ export function parse<O extends Options, R>(
       if (command.forward) forwarded = argv.slice(i + 1);
       else paths.push(...argv.slice(i + 1));
       break;
+    }
+    const width = settingWidth('configuration' in cli ? cli.configuration : undefined, arg);
+    if (width) {
+      i += width - 1;
+      continue;
     }
     if (arg === '-h') return { action: 'quick', json: wantsJson() };
     if (arg === '--help') return { action: 'full', json: wantsJson() };

@@ -5,7 +5,7 @@ import type { Runtime } from '../command.js';
 import { key } from '../input/definition.js';
 import { switchValue } from '../input/parse.js';
 import { record, safeKey } from './merge.js';
-import type { CliSource, Data, Mapping, Reader } from './types.js';
+import type { CliSource, Data, Layer, Mapping, Reader, Sources } from './types.js';
 
 /** choose which flags, environment variables and settings files to read. */
 export const source = {
@@ -35,6 +35,7 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
   const data: Data = {};
   const args: string[] = [];
   let file: string | undefined;
+  let bypassCache = false;
   const configuration: Record<string, string> = {};
   if (explicit) configuration['--config <file>'] = 'read CLI settings from a JSON or YAML file.';
   if (flags) {
@@ -77,13 +78,14 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
       return raw;
     };
     if (explicit && flag === '--config') file = value();
-    else if (flags && token === '--no-cache') data.cache = false;
+    else if (flags && token === '--no-cache') bypassCache = true;
     else if (flags && token.startsWith('--') && Object.hasOwn(flags, name))
       assign(data, flags[name]!, value());
     else args.push(token);
   }
   return {
     argv: args,
+    bypassCache,
     data,
     file,
     configuration: Object.keys(configuration).length ? configuration : undefined,
@@ -207,8 +209,8 @@ function validate(data: Data) {
   }
 }
 
-export function staticSources<T>(sources: readonly CliSource<T>[], runtime: Runtime) {
-  const defaults = sources.at(-1);
+export function staticSources<T>(sources: Sources<T>, runtime: Runtime) {
+  const defaults = sources.at(-1) as Layer<T> | undefined;
   if (
     !defaults ||
     'kind' in defaults ||
@@ -243,7 +245,7 @@ export function staticSources<T>(sources: readonly CliSource<T>[], runtime: Runt
   return { defaults, name, prefix, env, readers, controls, objects };
 }
 
-export async function readSources<T>(sources: readonly CliSource<T>[], runtime: Runtime) {
+export async function readSources<T>(sources: Sources<T>, runtime: Runtime) {
   const { defaults, name, prefix, env, readers, controls, objects } = staticSources(
     sources,
     runtime,
@@ -278,6 +280,12 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
     let data: unknown;
     try {
       if (!('kind' in item)) {
+        if (i !== sources.length - 1) {
+          for (const field of Object.keys(item)) {
+            if (!fields.includes(field) && field !== 'commands' && field !== 'providers')
+              throw new Error(field + ' belongs on the final CLI definition');
+          }
+        }
         data = Object.fromEntries(
           Object.entries(item).filter(([k, v]) => fields.includes(k) && v !== undefined),
         );
@@ -314,6 +322,8 @@ export async function readSources<T>(sources: readonly CliSource<T>[], runtime: 
       throw new Error(label + ': ' + (error as Error).message, { cause: error });
     }
   }
+  // --no-cache is an invocation control even when another layer sets cache: true.
+  if (control.bypassCache) layers.unshift({ label: 'flags', data: { cache: false } });
   return {
     name,
     configDir,

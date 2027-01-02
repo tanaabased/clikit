@@ -347,7 +347,7 @@ The final definition supplies `name` and an optional `envPrefix`. Its `configDir
 
 ### `CliSource`
 
-Use a plain object or a [source helper](#source). Files can set `cache`, `cache-root`, `command-sources`, `theme`, `debug`, `auto`, `json` and product fields under `app`. Use kebab-case in files for camelCase keys declared in defaults. Omitted fields inherit. Objects merge by field and lists replace inherited lists, including when empty.
+Use a plain object or a [source helper](#source) before the final CLI definition. Set the name, version, environment prefix, global options, root help, configuration directory, path and array rules, and `parseApp` on the final definition only. Files can set `cache`, `cache-root`, `command-sources`, `theme`, `debug`, `auto`, `json` and product fields under `app`. Use kebab-case in files for camelCase keys declared in defaults. Omitted fields inherit. Objects merge by field and lists replace inherited lists, including when empty.
 
 On the final definition, use `paths: ['app.dataRoot']` to resolve a path relative to the declaring file. Use `keyedArrays: ['app.servers']` for records with unique string or numeric IDs. Matching records merge by field and unmatched records remain. Programmatic sources may contribute commands and providers. Duplicate routes, aliases or provider IDs fail.
 
@@ -359,11 +359,11 @@ Annotate a separate handler with `ConfigContext<typeof inputs, Settings>` to add
 
 Follow the [Cloud provider](../examples/codex-tools/sources.ts) to register a provider under `providers` and enable it in `commandSources`. Its `discover()` returns a command map. Its `load(path)` receives the canonical path and returns a handler or module. Check that the path is still supported and use trusted imports. Keep secrets out of descriptions, defaults and revision strings.
 
-Discovery metadata lives under `<configDir>/cache` by default. Set `cacheRoot` in a `buildCli` layer or `cache-root` in a settings file to change the directory. A cold run discovers immediately. After output, clikit checks each provider’s optional `revision()` string and rediscovers changed or unversioned providers. A failed refresh warns on stderr and keeps the prior catalog. Set `cache: false` to skip disk caching. Give different installations or workspaces distinct cache roots if their providers differ.
+Discovery metadata lives under `<configDir>/cache` by default. Set `cacheRoot` in a `buildCli` layer or `cache-root` in a settings file to change the directory. A cold run discovers immediately. After output, clikit checks each provider’s optional `revision()` string and rediscovers changed or unversioned providers. A failed refresh warns on stderr and keeps the prior catalog. Set `cache: false` to skip disk caching. With `source.flags()`, `--no-cache` bypasses cache reads and writes for this invocation regardless of source order. Give different installations or workspaces distinct cache roots if their providers differ.
 
 ### `BuiltCli`
 
-For ordinary execution, pass this object directly to `run`. For a [custom manual](../examples/codex-tools/configured-manual.ts), await `prepare(runtime?)` to obtain `cli`, `config`, the remaining `argv` and `finish`. Render the prepared `cli` and await `finish()` in a `finally` block to refresh discovery.
+For ordinary execution, pass this object directly to `run`. For a [custom manual](../examples/codex-tools/configured-manual.ts), await `prepare(runtime?)` to obtain `cli`, `config`, the remaining `argv` and `finish`. The prepared `cli` is a manifest for rendering. Pass the original `buildCli` result to `run` so handlers receive their configuration. After rendering, await `finish()` in a `finally` block to refresh discovery.
 
 The root `--version` skips settings and discovery. If either fails, `run` can still show built-in help with a warning on stderr. Command execution and `prepare()` still fail. To inspect the static command tree alone, `buildCli` provides `builtins(runtime)`, which returns `cli` and the remaining `argv`.
 

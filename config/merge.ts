@@ -21,6 +21,13 @@ export async function mergeFields(
     path: string,
     label: string,
   ): Promise<unknown> {
+    // Replacing a branch invalidates the provenance of all its former children.
+    if (
+      (record(base) && !record(next)) ||
+      (Array.isArray(base) && !(Array.isArray(next) && keyed.includes(path)))
+    ) {
+      for (const key of origins.keys()) if (key.startsWith(path + '.')) origins.delete(key);
+    }
     origins.set(path, label);
     if (record(next)) {
       const out: Data = record(base) ? base : {};

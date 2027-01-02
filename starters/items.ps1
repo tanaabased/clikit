@@ -94,7 +94,8 @@ $(tp 'OPTIONS:')
 
   $(bold '-Json')
 
-  print the count as JSON without prompting. defaults to off.
+  print the count as JSON without prompting. overrides $(dim 'TANAAB_JSON').
+  use $(dim '-Json:$false') to restore text output. defaults to off.
 
   $(bold '-Debug')
 
@@ -174,6 +175,9 @@ if (-not $PSBoundParameters.ContainsKey('Force')) {
 }
 if (-not $PSBoundParameters.ContainsKey('Auto')) {
   $Auto = Test-Enabled $env:TANAAB_AUTO 'TANAAB_AUTO'
+}
+if (-not $PSBoundParameters.ContainsKey('Json')) {
+  $Json = Test-Enabled $env:TANAAB_JSON 'TANAAB_JSON'
 }
 if (-not $PSBoundParameters.ContainsKey('Item')) {
   $Item = @(([string]$env:TANAAB_ITEM) -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })

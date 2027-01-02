@@ -2,7 +2,7 @@
   "name": "@tanaab/clikit",
   "version": "0.0.0",
   "type": "module",
-  "description": "Define a command once for argument parsing, terminal help and Markdown reference pages.",
+  "description": "A kit for building consistent CLIs with typed options, generated help and lazy command loading for Bun and Node.js, plus Bash and PowerShell starters.",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -41,6 +41,7 @@
     "lint": "bun run lint:eslint && bun run format:check && bun run docs:check",
     "typecheck": "bun run --bun tsc --noEmit",
     "build": "bun scripts/build.ts",
+    "benchmark": "bun run build && bun scripts/benchmark.ts",
     "test": "bun run --bun mocha \"{config,help,input,runtime}/**/*.spec.ts\"",
     "test:package": "bun scripts/test-package.ts",
     "leia": "bun ./node_modules/.bin/leia",

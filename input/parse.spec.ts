@@ -81,6 +81,25 @@ describe('parse', () => {
     assert(input.action === 'run');
     assert.deepEqual(input.options.path, ['file']);
   });
+  it('should use singular and plural nouns for required lists', () => {
+    for (const positional of [false, true]) {
+      for (const minItems of [1, 2]) {
+        const input = { ...merge.command.options.input, positional, minItems };
+        const cli = { name: 'join', command: { description: 'join', options: { input } } };
+        const noun = positional ? '<file> argument' : 'value';
+        assert.throws(() => parse(cli, [], {}), {
+          message:
+            'expected at least ' +
+            minItems +
+            ' ' +
+            noun +
+            (minItems === 1 ? '' : 's') +
+            (positional ? '' : ' for --input'),
+        });
+      }
+    }
+  });
+
   it('should derive scoped names and honor an explicit mapping or empty inherited list', () => {
     const cli = {
       name: 'brew-gen',

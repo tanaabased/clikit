@@ -31,7 +31,10 @@ function optionRow({ label, option, env, position }: Field): Row {
   const facts = [option.description.replace(/\.$/, '') + '.'];
   if (visible) facts.push('defaults to ' + code(fallback) + '.');
   if (option.type === 'string' && option.required) facts.push('required.');
-  if (list && minimum(option)) facts.push('requires at least ' + minimum(option) + ' values.');
+  if (list && minimum(option))
+    facts.push(
+      'requires at least ' + minimum(option) + (minimum(option) === 1 ? ' value.' : ' values.'),
+    );
   if (env) facts.push('overrides ' + code(env) + '.');
   if (option.type === 'string' && option.choices)
     facts.push('choices: ' + option.choices.map(code).join(', ') + '.');

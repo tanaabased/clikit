@@ -3,8 +3,7 @@ import type { Definition } from '../command.js';
 import { describe, minimum, type Field } from '../input/definition.js';
 import { indent, markdownBlock, palette, renderBlock, type Display } from './terminal.js';
 
-function repeat(field: Field, named: boolean) {
-  const min = minimum(field.option);
+function repeat(field: Field, named: boolean, min = minimum(field.option)) {
   const item = named ? field.flag : field.metavar;
   if (field.option.type === 'string') return min ? item : '[' + item + ']';
   const list =
@@ -51,7 +50,12 @@ function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
   if (forms) {
     return (view === 'quick' ? forms.slice(0, 1) : forms)
       .map((form) => {
-        const required = form.required.map((key) => options.find((o) => o.name === key)!.flag);
+        const required = form.required.map((key) => {
+          const field = options.find((o) => o.name === key)!;
+          return field.option.type === 'list'
+            ? repeat(field, true, Math.max(1, minimum(field.option)))
+            : field.flag;
+        });
         if (view === 'quick') return [name, compact, ...required].join(' ') + tail;
         return [
           dim('# should ' + form.outcome),
