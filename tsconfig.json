@@ -1,0 +1,31 @@
+{
+  "include": [
+    "*.ts",
+    "examples/**/*.ts",
+    "help/**/*.ts",
+    "input/**/*.ts",
+    "runtime/**/*.ts",
+    "scripts/**/*.ts",
+    "config/**/*.ts"
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@tanaab/clikit": ["./index.ts"],
+      "@tanaab/clikit/docs": ["./docs.ts"],
+      "@tanaab/clikit/config": ["./config.ts"]
+    },
+    "lib": ["ESNext"],
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "types": ["bun", "mocha"],
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true
+  }
+}

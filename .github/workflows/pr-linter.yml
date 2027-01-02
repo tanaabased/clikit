@@ -1,0 +1,33 @@
+# model-template: pr-check.yml.mtpl.txt
+# model-template-partials: [workflow-bun-setup.yml.mtpl.txt]
+# model-template-instructions: https://github.com/tanaabased/canon/blob/main/skills/render-model-template/SKILL.md#workflow
+
+name: Lint
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      # model-template-partial: workflow-bun-setup.yml.mtpl.txt
+      - name: Install Bun
+        uses: tanaabased/actions/setup-bun@v1
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      # /model-template-partial
+      - name: Install ShellCheck
+        uses: tanaabased/actions/setup-homebrew@v1
+        with:
+          brewfiles: .github/Brewfile
+      - name: Check types, code and formatting
+        run: |
+          bun run typecheck
+          bun run lint
+          shellcheck starters/items.sh examples/merge/merge.sh
