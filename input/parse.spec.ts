@@ -5,6 +5,39 @@ import { cli as merge } from '../examples/merge/cli.js';
 import { parse } from './parse.js';
 
 describe('parse', () => {
+  it('should resolve explicit switches independently and preserve noninteractive mode', () => {
+    const flag = { type: 'boolean', default: false, description: 'switch' } as const;
+    const cli = {
+      name: 'tool',
+      command: {
+        description: 'tool',
+        json: true,
+        auto: true,
+        options: { force: flag, 'no-color': flag },
+        run() {
+          return '';
+        },
+      },
+    };
+    for (const value of [true, false]) {
+      const input = parse(
+        cli,
+        ['--force=' + value, '--no-color', '--json=false', '--auto=' + value],
+        { TOOL_JSON: '1' },
+      );
+      assert(input.action === 'run');
+      assert.equal(input.options.force, value);
+      assert.equal(input.options['no-color'], true);
+      assert.equal(input.json, false);
+      assert.equal(input.auto, value);
+    }
+    for (const env of [{ CI: '1' }, { NONINTERACTIVE: '1' }, { TOOL_JSON: '1' }]) {
+      const input = parse(cli, ['--auto=false'], env);
+      assert(input.action === 'run' && input.auto);
+    }
+    for (const arg of ['--no-force', '--no-no-color'])
+      assert.throws(() => parse(cli, [arg], {}), /unknown option/);
+  });
   it('should prefer a flag over an invalid environment value and the environment over the default', () => {
     for (const [args, env, expected] of [
       [['--port', '3000'], 'no', 3000],

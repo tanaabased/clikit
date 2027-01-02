@@ -13,7 +13,7 @@ export function key(value: string) {
 export function settingWidth(configuration: Definition['configuration'], token: string) {
   if (!configuration || !token.startsWith('--')) return 0;
   const flag = token.split('=', 1)[0]!;
-  if (token === '--no-cache' && Object.hasOwn(configuration, token)) return 1;
+  if (flag === '--no-cache' && Object.hasOwn(configuration, flag)) return 1;
   if (
     Object.hasOwn(configuration, flag + ' <value>') ||
     Object.hasOwn(configuration, flag + ' <file>')
@@ -59,18 +59,14 @@ export function describe(cli: Definition) {
     .map(([name, option]) => {
       if (
         !/^[a-z][a-z0-9-]*$/.test(name) ||
-        (command.json && name === 'no-json') ||
         ['auto', 'help', 'version', 'json', 'debug'].includes(name)
       )
         throw new Error('invalid option name: ' + name);
       const position = 'positional' in option && option.positional;
       if (settings && position !== 'only') {
         const flag = '--' + name;
-        const negative = '--no-' + name;
         if (settings.has(flag))
           throw new SettingsConflict('option conflicts with settings flag: ' + flag);
-        if (option.type === 'boolean' && settings.has(negative))
-          throw new SettingsConflict('option conflicts with settings flag: ' + negative);
       }
       if (position) {
         if (positional) throw new Error('only one positional input is supported');

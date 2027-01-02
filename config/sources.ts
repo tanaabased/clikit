@@ -40,7 +40,7 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
   if (explicit) configuration['--config <file>'] = 'read CLI settings from a JSON or YAML file.';
   if (flags) {
     configuration['--no-cache'] =
-      'discover commands without reading or writing the cache for this run.';
+      'discover commands without cache reads or writes. use `--no-cache=false` to follow configured policy.';
     for (const [name, path] of Object.entries(flags)) {
       if (
         !/^[a-z][a-z0-9-]*$/.test(name) ||
@@ -55,7 +55,6 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
           'auto',
           'debug',
           'json',
-          'no-json',
         ].includes(name) ||
         path === 'cacheRoot'
       )
@@ -78,8 +77,11 @@ function bootstrap(argv: readonly string[], flags: Mapping | undefined, explicit
       return raw;
     };
     if (explicit && flag === '--config') file = value();
-    else if (flags && token === '--no-cache') bypassCache = true;
-    else if (flags && token.startsWith('--') && Object.hasOwn(flags, name))
+    else if (flags && flag === '--no-cache') {
+      const bypass = token === flag || switchValue(token.slice(flag.length + 1));
+      if (bypass === undefined) throw new Error('expected on or off for --no-cache');
+      bypassCache = bypass;
+    } else if (flags && token.startsWith('--') && Object.hasOwn(flags, name))
       assign(data, flags[name]!, value());
     else args.push(token);
   }

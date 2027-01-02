@@ -300,7 +300,7 @@ app:
         flags,
         {
           ...defaults,
-          globals: { cache: { type: 'boolean', default: true, description: 'cache' } },
+          globals: { 'no-cache': { type: 'boolean', default: true, description: 'cache' } },
         },
       ]).prepare(),
       /conflict.*--no-cache/,
@@ -477,6 +477,20 @@ app:
     change('fresh');
     assert.match((await invoke(cli, ['sync'])).err, /removed handler/);
     assert.equal((await invoke(cli, ['fresh'])).out, 'fresh\n');
+  });
+  it('should cancel bypass without enabling disabled caching', async () => {
+    const { cli, base, cache, change } = fixture();
+    const disabled = buildCli([source.flags(), { cache: false }, base]);
+    assert.equal((await invoke(disabled, ['status', '--no-cache=false'])).status, 0);
+    assert.deepEqual(readdirSync(dir), []);
+    assert.equal((await invoke(cli, ['--no-cache', '--no-cache=false', 'status'])).status, 0);
+    const before = readFileSync(cache(), 'utf8');
+    change('other');
+    assert.equal((await invoke(cli, ['other', '--no-cache=true'])).out, 'other\n');
+    assert.equal(readFileSync(cache(), 'utf8'), before);
+    assert.match((await invoke(cli, ['--no-cache=false', 'other'])).err, /unknown command/);
+    assert.match((await invoke(cli, ['status', '--no-no-cache'])).err, /unknown option/);
+    assert.equal((await invoke(cli, ['status', '--no-cache=bad'])).status, 1);
   });
   it('should bypass without replacing the cache, recover corrupt data and honor provider selection', async () => {
     const { cli, base, change, cache } = fixture();
