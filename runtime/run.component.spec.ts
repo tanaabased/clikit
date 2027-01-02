@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
-import { renderMarkdown } from './docs.js';
-import { cli as merge } from './examples/merge/cli.js';
-import { port } from './examples/port-command.js';
-import { renderHelp, run, defineCommand, literal, type Runtime } from './index.js';
-import { parse } from './input/parse.js';
+import { renderMarkdown } from '../docs.js';
+import { cli as merge } from '../examples/merge/cli.js';
+import { port } from '../examples/port-command.js';
+import { renderHelp, run, defineCommand, literal, type Runtime } from '../index.js';
+import { parse } from '../input/parse.js';
 
 function invoke(...args: string[]) {
   return spawnSync('bun', ['examples/port.ts', ...args], {
@@ -20,7 +20,7 @@ function invoke(...args: string[]) {
   });
 }
 
-describe('index', () => {
+describe('run', () => {
   it('should propagate a changed default to parsing, both views and the manual', () => {
     const changed = {
       ...port,
@@ -207,6 +207,35 @@ describe('index', () => {
     await run({ ...cli, debug: false }, quiet.runtime);
     assert.equal(quiet.err(), '');
     assert.doesNotMatch(renderHelp({ ...cli, debug: false }, 'full'), /--debug|RUNNER_DEBUG/);
+  });
+  it('should pass the output palette to format and bypass it for JSON', async () => {
+    const command = defineCommand({
+      description: 'preview',
+      json: true,
+      options: {},
+      run: () => ({ target: './pkg' }),
+      format({ target }, { style }) {
+        return [
+          style.bold('tool'),
+          style.action('check'),
+          style.target(target),
+          style.dim('(preview)'),
+        ].join(' ');
+      },
+    });
+    const cli = { name: 'tool', command, theme: { secondary: '#123456' as const } };
+    const color = capture({ env: { FORCE_COLOR: '1' } });
+    assert.equal(await run(cli, color.runtime), 0);
+    assert.equal(
+      color.out(),
+      '\x1b[1mtool\x1b[22m \x1b[38;2;0;200;138mcheck\x1b[39m \x1b[38;2;18;52;86m./pkg\x1b[39m \x1b[2m(preview)\x1b[22m\n',
+    );
+    const plain = capture({ env: { FORCE_COLOR: '1', NO_COLOR: '1' } });
+    await run(cli, plain.runtime);
+    assert.equal(plain.out(), 'tool check ./pkg (preview)\n');
+    const json = capture({ argv: ['--json'], env: { FORCE_COLOR: '1' } });
+    await run(cli, json.runtime);
+    assert.equal(json.out(), '{"target":"./pkg"}\n');
   });
   it('should disable ANSI with NO_COLOR and preserve machine-readable output', async () => {
     const command = defineCommand({

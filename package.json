@@ -1,4 +1,5 @@
 {
+  "name": "@tanaab/clikit",
   "version": "0.0.0",
   "type": "module",
   "description": "Define a command once for argument parsing, terminal help and Markdown reference pages.",
@@ -37,15 +38,16 @@
     "lint:eslint": "bun run --bun eslint .",
     "format:check": "bun run --bun prettier . --check --ignore-unknown",
     "format:write": "bun run --bun prettier . --write --ignore-unknown",
-    "lint": "bun run lint:eslint && bun run format:check",
+    "lint": "bun run lint:eslint && bun run format:check && bun run docs:check",
     "typecheck": "bun run --bun tsc --noEmit",
     "build": "bun scripts/build.ts",
-    "test": "bun run --bun mocha \"*.spec.ts\" \"{config,help,input,runtime}/**/*.spec.ts\"",
+    "test": "bun run --bun mocha \"{config,help,input,runtime}/**/*.spec.ts\"",
     "test:package": "bun scripts/test-package.ts",
     "leia": "bun ./node_modules/.bin/leia",
-    "test:examples": "bun run build && bun run leia \"examples/*/README.md\" --shell bash --retry 0"
+    "test:examples": "bun run build && bun run leia \"examples/*/README.md\" --shell bash --retry 0",
+    "docs": "bun scripts/docs.ts",
+    "docs:check": "bun scripts/docs.ts --check"
   },
-  "name": "@tanaab/clikit",
   "dependencies": {
     "ansis": "^4.6.2",
     "marked": "^18.2.1",

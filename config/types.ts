@@ -5,6 +5,7 @@ import type { CachedCli, Catalog, CommandTree, MultiCli } from '../runtime/route
 type MaybePromise<T> = T | Promise<T>;
 export type Data = Record<string, unknown>;
 
+/** discover command metadata separately from loading the selected handler. */
 export interface CommandProvider {
   discover(): MaybePromise<Catalog['commands']>;
   revision?(): MaybePromise<string>;
@@ -25,6 +26,7 @@ export interface Config<T> {
   app(): Promise<Readonly<T>>;
   origin(field: string): string | undefined;
 }
+/** read shared settings and lazily validate product settings in a handler. */
 export type ConfigContext<O extends Options, T = Data> = Context<O> & { config: Config<T> };
 
 export type ConfiguredTree<T> = CommandTree<ConfigContext<Options, T>>;
@@ -44,8 +46,10 @@ export type Reader =
   | { kind: 'env' | 'flags'; fields: Mapping }
   | { kind: 'file'; path: string }
   | { kind: 'user' | 'system' | 'managed' | 'explicit' };
+/** supply settings, commands or a reader for one configuration layer. */
 export type CliSource<T = Data> = Layer<T> | Reader;
 
+/** pass the configured CLI to `run` or prepare it for a custom renderer. */
 export interface BuiltCli<T = Data> {
   prepare(runtime?: Runtime): Promise<{
     cli: CachedCli;

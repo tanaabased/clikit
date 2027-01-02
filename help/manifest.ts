@@ -8,6 +8,7 @@ import {
 } from '../runtime/routes.js';
 
 // Compile once alongside the executable. A manifest contains no import targets or live values.
+/** validate a command tree and index its routes and aliases for reuse. */
 export function createManifest(cli: Catalog | MultiCli): CommandManifest {
   const manifest: CommandManifest = JSON.parse(JSON.stringify({ ...cli, schema: 1, routes: {} }));
   function visit(group: Pick<CommandManifest, 'commands'>, path: string[]) {

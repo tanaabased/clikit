@@ -34,6 +34,8 @@ bun examples/port.ts -h
 bun examples/port.ts --help
 ```
 
+For a public export, write a short JSDoc summary on its declaration and add a level-three heading with the backticked export name under its import path in the [API reference](docs/api.md). Keep examples and field tables there. Run `bun run docs` to regenerate the index. Lint runs `bun run docs:check` to catch missing summaries, undocumented exports and a stale index.
+
 ## Testing
 
 | Command                                                | Purpose                                    |

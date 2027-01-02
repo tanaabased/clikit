@@ -47,6 +47,7 @@ function registry<T>(objects: { label: string; item: Layer<T> }[]) {
 }
 
 // Contextually type inline handlers first, while accepting existing typed command maps.
+/** assemble a CLI from sources listed in descending order of priority. */
 export function buildCli<T = Data>(
   sources: readonly (Reader | Layer<T, ConfiguredTree<T>>)[],
 ): BuiltCli<T>;

@@ -52,13 +52,21 @@ function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
   const required = options
     .filter((o) => !o.position && minimum(o.option) > 0)
     .map((o) => repeat(o, true));
-  const paths = [input ? repeat(input, false) : '', ...required].filter(Boolean).join(' ');
+  const positional = (field: Field, named: boolean) => {
+    const text = repeat(field, named);
+    return minimum(field.option) ? text : dim(text);
+  };
+  const paths = [input ? positional(input, false) : '', ...required].filter(Boolean).join(' ');
   if (view === 'quick' && cli.path) return [name, paths, compact].filter(Boolean).join(' ');
   if (view === 'quick') return [name, compact, paths].filter(Boolean).join(' ');
   const preferred = [name, paths].filter(Boolean).join(' ');
   const lines =
     input && input.position !== 'only'
-      ? [preferred + ' ' + compact, [name, repeat(input, true), ...required, compact].join(' '), '']
+      ? [
+          preferred + ' ' + compact,
+          [name, positional(input, true), ...required, compact].join(' '),
+          '',
+        ]
       : [];
   return [
     ...lines,
@@ -67,6 +75,7 @@ function usage(cli: Definition, view: 'quick' | 'full', display: Display = {}) {
   ].join('\n');
 }
 
+/** render just the usage heading and synopsis for the selected route. */
 export function renderUsage(
   root: Source,
   view: 'quick' | 'full' = 'quick',

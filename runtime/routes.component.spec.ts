@@ -102,9 +102,9 @@ describe('command routing', () => {
       );
       assert(quick.startsWith(renderUsage(cli, 'quick', { path })));
     }
-    assert.match(renderHelp(cli), /files, fs/);
+    assert.match(renderHelp(cli), /files \(fs\)/);
     assert.doesNotMatch(renderHelp(cli, 'full'), /--dest|copy one/);
-    assert.match(renderMarkdown(cli, ['fs']), /copy, cp/);
+    assert.match(renderMarkdown(cli, ['fs']), /`copy` \(`cp`\)/);
     assert.match(renderMarkdown(cli, ['fs', 'cp']), /check \*\*both\*\*/);
     assert.match(renderHelp(cli, 'full', { path: ['fs', 'cp'] }), /MY_APP_DEST/);
     assert.equal(

@@ -21,15 +21,19 @@ type Settings = Pick<
   Definition,
   'name' | 'debug' | 'envPrefix' | 'version' | 'theme' | 'globals'
 > & { json?: boolean; auto?: boolean };
+/** register commands, nested groups and aliases by route segment. */
 export type CommandTree<C extends Context<Options> = Context<Options>> = Group<
   Executable<C>
 >['commands'];
+/** share settings and global flags across a command tree. */
 export type MultiCli = Settings & Group<Executable>;
 export type Catalog = Settings & Group<unknown>;
+/** store command metadata and route indexes without executable code. */
 export type CommandManifest = Catalog & {
   schema: 1;
   routes: Record<string, Record<string, string>>;
 };
+/** pair a trusted manifest with a loader for the selected command. */
 export type CachedCli = CommandManifest & { load(path: readonly string[]): Loaded };
 export type Source = Definition | MultiCli | Catalog | CommandManifest;
 type Parent = Group<unknown>;

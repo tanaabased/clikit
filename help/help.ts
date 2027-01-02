@@ -5,8 +5,18 @@ import { describe, minimum, type Field } from '../input/definition.js';
 import { fence, indent, markdownBlock, palette, renderBlock, type Display } from './terminal.js';
 import { manualUsage, renderUsage } from './usage.js';
 
-type Row = { label: string; summary: string; hint?: string; body: Block[] };
+type Row = {
+  label: string;
+  aliases?: readonly string[];
+  summary: string;
+  hint?: string;
+  body: Block[];
+};
 const code = (s: string) => '`' + s + '`';
+
+function aliasLabel(row: Row, format: (s: string) => string) {
+  return (row.aliases ?? []).map((alias) => ' ' + format('(' + alias + ')')).join('');
+}
 
 function optionRow({ label, option, env, position }: Field): Row {
   const list = option.type === 'list';
@@ -51,7 +61,8 @@ function reference(cli: Definition) {
   const children: Row[] = Object.entries(cli.children ?? {}).map(([name, child]) => {
     const description = child.description ?? '';
     return {
-      label: [name, ...(child.aliases ?? [])].join(', '),
+      label: name,
+      aliases: child.aliases,
       summary: renderBlock(description, {}).split('\n')[0]!.replace(/\.$/, ''),
       body: [
         description,
@@ -114,6 +125,7 @@ function reference(cli: Definition) {
   };
 }
 
+/** render quick or full help for the root, a group or a single command. */
 export function renderHelp(
   root: Source,
   view: 'quick' | 'full' = 'quick',
@@ -128,15 +140,16 @@ export function renderHelp(
     return renderBlock(command.fullHelp, display);
   if (view === 'full') return fullReference(cli, display);
   const { args, local, globals, children } = reference(cli);
-  const width =
-    Math.max(...[...children, ...args, ...local, ...globals].map((r) => r.label.length)) + 3;
+  const length = (row: Row) => row.label.length + aliasLabel(row, (s) => s).length;
+  const width = Math.max(...[...children, ...args, ...local, ...globals].map(length)) + 3;
   const table = (rows: Row[]) =>
     rows
       .map(
         (r) =>
           '  ' +
           style.bold(r.label) +
-          ' '.repeat(width - r.label.length) +
+          aliasLabel(r, style.dim) +
+          ' '.repeat(width - length(r)) +
           r.summary +
           (r.hint ? ' ' + style.dim(r.hint) : ''),
       )
@@ -169,12 +182,17 @@ export function fullReference(cli: Definition, display?: Display) {
     : ['# ' + code(cli.name), heading('Usage'), manualUsage(cli)];
   if (command.description) parts.push(heading('Description'), body(command.description));
   if (cli.path?.length && command.aliases?.length)
-    parts.push(heading('Aliases'), body(command.aliases.map(code).join(', ')));
+    parts.push(heading('Aliases'), body(command.aliases.map(code).join(' · ')));
   for (const group of [children, args, local, globals]) {
     if (group === children && children.length) parts.push(heading('Commands'));
     if (group === args && args.length) parts.push(heading('Arguments'));
     if (group === local) parts.push(heading('Options'));
-    for (const row of group) parts.push(title(row.label), ...row.body.map(body));
+    for (const row of group) {
+      const aliases = display
+        ? aliasLabel(row, style.dim)
+        : (row.aliases ?? []).map((alias) => ' (' + code(alias) + ')').join('');
+      parts.push(title(row.label) + aliases, ...row.body.map(body));
+    }
   }
   parts.push(heading('Environment'));
   for (const [key, values] of environment) parts.push(title(key), ...values.map(body));

@@ -44,6 +44,7 @@ function writer(stream: NodeJS.WriteStream) {
     );
 }
 
+/** dispatch one invocation and return its exit status after pending writes finish. */
 export function run<const O extends Options, R>(cli: Cli<O, R>, runtime?: Runtime): Promise<number>;
 export function run<const O extends Options, R>(
   cli: Omit<Cli<O, R>, 'command'> & { command: LazyCommand<O, R> },
@@ -142,7 +143,7 @@ export async function run(
         const text = input.json
           ? JSON.stringify(result)
           : command.format
-            ? command.format(result)
+            ? command.format(result, context)
             : result;
         if (typeof text !== 'string') throw new Error('return a string or supply a formatter');
         await pending;

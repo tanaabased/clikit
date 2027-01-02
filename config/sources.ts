@@ -7,6 +7,7 @@ import { switchValue } from '../input/parse.js';
 import { record, safeKey } from './merge.js';
 import type { CliSource, Data, Layer, Mapping, Reader } from './types.js';
 
+/** choose which flags, environment variables and settings files to read. */
 export const source = {
   flags: (fields: Mapping = {}): Reader => ({ kind: 'flags', fields }),
   env: (fields: Mapping = {}): Reader => ({ kind: 'env', fields }),

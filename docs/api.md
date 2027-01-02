@@ -12,7 +12,54 @@ Use this reference to configure a single command or [a command tree](commands.md
 
 <!-- model-template-partial: readme-companion-api.md.mtpl.txt -->
 
-## Usage
+## Contents
+
+- [`@tanaab/clikit`](#tanaabclikit) — Define a command, run it and render terminal output.
+- [`@tanaab/clikit/docs`](#tanaabclikitdocs) — Generate a manual or a reusable command manifest.
+- [`@tanaab/clikit/config`](#tanaabclikitconfig) — Load settings and discover optional commands.
+
+<!-- Generated from JSDoc by bun run docs. -->
+
+| `@tanaab/clikit`                      | Kind     | Purpose                                                                               |
+| ------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
+| [`defineCommand`](#definecommand)     | Function | Infer option and result types without running the command or loading its handler.     |
+| [`run`](#run)                         | Function | Dispatch one invocation and return its exit status after pending writes finish.       |
+| [`renderUsage`](#renderusage)         | Function | Render just the usage heading and synopsis for the selected route.                    |
+| [`renderHelp`](#renderhelp)           | Function | Render quick or full help for the root, a group or a single command.                  |
+| [`renderTerminal`](#renderterminal)   | Function | Wrap Markdown for a terminal with optional ANSI styling.                              |
+| [`literal`](#literal)                 | Function | Keep preformatted text intact in terminal help and fence it in the manual.            |
+| [`Cli`](#cli)                         | Type     | Run one command under the executable name without a subcommand.                       |
+| [`Command`](#command)                 | Type     | Pair a single handler with its options, help and optional result formatter.           |
+| [`Options`](#options)                 | Type     | Map option names to definitions for a command or shared flags.                        |
+| [`Option`](#option)                   | Type     | Define a flag, positional input or both, including its validation and fallback.       |
+| [`Values`](#values)                   | Type     | Derive the types of resolved values from an option map.                               |
+| [`Context`](#context)                 | Type     | Read resolved input, style the result and report diagnostics from a handler.          |
+| [`Runtime`](#runtime)                 | Type     | Replace process arguments, environment, streams or error handling for one invocation. |
+| [`Theme`](#theme)                     | Type     | Override the colors used for actions, targets and diagnostics.                        |
+| [`Block`](#block)                     | Type     | Write help as Markdown or preserve exact spacing with `literal`.                      |
+| [`CommandTree`](#commandtree)         | Type     | Register commands, nested groups and aliases by route segment.                        |
+| [`MultiCli`](#multicli)               | Type     | Share settings and global flags across a command tree.                                |
+| [`LazyCommand`](#lazycommand)         | Type     | Defer loading a handler and its formatter until validation succeeds.                  |
+| [`CommandManifest`](#commandmanifest) | Type     | Store command metadata and route indexes without executable code.                     |
+| [`CachedCli`](#cachedcli)             | Type     | Pair a trusted manifest with a loader for the selected command.                       |
+
+| `@tanaab/clikit/docs`               | Kind     | Purpose                                                             |
+| ----------------------------------- | -------- | ------------------------------------------------------------------- |
+| [`renderMarkdown`](#rendermarkdown) | Function | Generate a Markdown manual page without invoking a handler.         |
+| [`createManifest`](#createmanifest) | Function | Validate a command tree and index its routes and aliases for reuse. |
+
+| `@tanaab/clikit/config`               | Kind     | Purpose                                                                 |
+| ------------------------------------- | -------- | ----------------------------------------------------------------------- |
+| [`buildCli`](#buildcli)               | Function | Assemble a CLI from sources listed in descending order of priority.     |
+| [`source`](#source)                   | Object   | Choose which flags, environment variables and settings files to read.   |
+| [`CliSource`](#clisource)             | Type     | Supply settings, commands or a reader for one configuration layer.      |
+| [`ConfigContext`](#configcontext)     | Type     | Read shared settings and lazily validate product settings in a handler. |
+| [`CommandProvider`](#commandprovider) | Type     | Discover command metadata separately from loading the selected handler. |
+| [`BuiltCli`](#builtcli)               | Type     | Pass the configured CLI to `run` or prepare it for a custom renderer.   |
+
+<!-- /generated -->
+
+## `@tanaab/clikit`
 
 ```ts
 import { defineCommand, run } from '@tanaab/clikit';
@@ -33,18 +80,9 @@ const status = await run(cli, { argv: ['--name', 'Leia'] });
 
 This writes `hello Leia` and a newline to stdout. The returned status is `0`. In a launcher, use `process.exitCode = await run(cli)` to read the process arguments and return the status to the shell.
 
-## Index
-
-- **`@tanaab/clikit` functions** · [`defineCommand`](#definecommand), [`run`](#run), [`renderUsage`](#renderusage), [`renderHelp`](#renderhelp), [`renderTerminal`](#renderterminal), [`literal`](#literal)
-- **`@tanaab/clikit` types** · [`Cli`](#cli), [`Command`](#command), [`Options`](#options), [`Option`](#option), [`Values`](#values), [`Context`](#context), [`Runtime`](#runtime), [`Theme`](#theme), [`Block`](#block), [`CommandTree`](#commandtree), [`MultiCli`](#multicli), [`LazyCommand`](#lazycommand), [`CommandManifest`](#commandmanifest), [`CachedCli`](#cachedcli)
-- **`@tanaab/clikit/config`** · [`buildCli`](#buildcli), [`source`](#source), [`CliSource`](#clisource), [`ConfigContext`](#configcontext), [`CommandProvider`](#commandprovider), [`BuiltCli`](#builtcli)
-- **`@tanaab/clikit/docs`** · [`renderMarkdown`](#rendermarkdown), [`createManifest`](#createmanifest)
-
-## Functions
-
 ### `defineCommand`
 
-`defineCommand(command)` returns the same [command](#command) with types inferred from its options and handler. It does not parse input or run the handler. Use it when defining a command separately from its launcher.
+`defineCommand(command)` returns the same [command](#command) with types inferred from its options and handler. It does not parse input or run the handler. Use it when defining a command separately from its launcher. Choose an inline handler or a [lazy command](#lazycommand).
 
 ### `run`
 
@@ -68,6 +106,19 @@ This writes `hello Leia` and a newline to stdout. The returned status is `0`. In
 
 `renderTerminal(markdown, settings?) → string` renders headings, paragraphs, emphasis, links, lists and fenced code for a terminal. Inline code becomes dim. Bold and italic text retain their emphasis when styling is enabled.
 
+Try all three renderers with the [Merge definition](../examples/merge/cli.ts) from the checkout root.
+
+```ts
+import { literal, renderHelp, renderTerminal, renderUsage } from '@tanaab/clikit';
+import { cli } from './examples/merge/cli.js';
+
+const settings = { color: true, width: 72 };
+const command = { ...cli.command, notes: [literal('base.json  →  local.json')] };
+console.log(renderUsage(cli));
+console.log(renderHelp({ ...cli, command }, 'full', settings));
+console.log(renderTerminal('**Tip**  Use `--compact` for one line.', settings));
+```
+
 The three terminal renderers accept the same optional settings.
 
 | Setting | Default                    | Effect                                         |
@@ -79,8 +130,6 @@ The three terminal renderers accept the same optional settings.
 ### `literal`
 
 `literal(text)` returns a [block](#block) that preserves spacing, punctuation and line breaks. It skips Markdown parsing and wrapping. Plain output strips ANSI codes. The Markdown manual uses a fenced text block.
-
-## Types
 
 ### `Cli`
 
@@ -99,27 +148,28 @@ Version detection starts at the entrypoint. In a checkout, it runs `git describe
 
 ### `Command`
 
-`Command<O, Result>` requires `description`, `options` and `run(context)`. The handler can return a string, a structured result, nothing or a promise. Use `format(result)` to turn structured output into human-readable text.
+`Command<O, Result>` requires `description`, `options` and `run(context)`. The handler can return a string, a structured result, nothing or a promise. Use `format(result, context)` to turn structured output into human-readable text. Use the same `context.style` helpers as in `run`. The runner skips `format` for JSON. Return a serializable value when JSON is enabled. See the [preview formatter](../examples/codex-tools/plan.ts) for styled output.
 
-| Optional field | Effect                                                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`         | Internal identity. The CLI owns the public name.                                                                                                                       |
-| `json`         | Enable `--json` and `--no-json`. These override `<PREFIX>_JSON`. JSON skips `format`. Pass `--json` before help or version for a JSON envelope.                        |
-| `auto`         | Set to `true` to enable `--auto` for commands that prompt.                                                                                                             |
-| `forms`        | Declare distinct operations with `outcome`, `required` and `optional` option keys. One form must match the supplied named inputs. Defaults alone do not select a form. |
-| `usage`        | Replace the `quick` or `full` synopsis without changing parsing.                                                                                                       |
-| `environment`  | Add explanations keyed by environment variable. These entries document variables without reading them.                                                                 |
-| `examples`     | Supply `command` and `outcome` for each example. Optional `name` and `description` introduce it.                                                                       |
-| `notes`        | Add an array of [blocks](#block) after the examples.                                                                                                                   |
-| `fullHelp`     | Replace the entire full reference and manual, including usage. Quick help stays independent.                                                                           |
+| Optional field | Effect                                                                                                                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | Internal identity. The CLI owns the public name.                                                                                                                                                   |
+| `aliases`      | Alternate spellings for a command in a [tree](#commandtree).                                                                                                                                       |
+| `json`         | Enable `--json` and `--no-json`. These override `<PREFIX>_JSON`. JSON skips `format`. Pass `--json` before help or version for a JSON envelope.                                                    |
+| `auto`         | Set to `true` to enable `--auto` for commands that prompt.                                                                                                                                         |
+| `forms`        | Declare distinct operations with `outcome`, `required` and `optional` option keys. Forms require named inputs. One form must match the supplied named inputs. Defaults alone do not select a form. |
+| `usage`        | Replace the `quick` or `full` synopsis without changing parsing.                                                                                                                                   |
+| `environment`  | Add explanations keyed by environment variable. These entries document variables without reading them.                                                                                             |
+| `examples`     | Supply `command` and `outcome` for each example. Optional `name` and `description` introduce it.                                                                                                   |
+| `notes`        | Add an array of [blocks](#block) after the examples.                                                                                                                                               |
+| `fullHelp`     | Replace the entire full reference and manual, including usage. Quick help stays independent.                                                                                                       |
 
 ### `Options`
 
-`Record<string, Option>` maps each lowercase key to its definition. Use hyphens between words. The key `dry-run` creates `--dry-run`. The names `auto`, `debug`, `help`, `json` and `version` are reserved.
+`Record<string, Option>` maps each lowercase key to its definition. Use hyphens between words. The key `dry-run` creates `--dry-run`. The names `auto`, `debug`, `help`, `json` and `version` are reserved. Enabling JSON also reserves `no-json`.
 
 ### `Option`
 
-Each option needs a `type` and a short `description`. Provide a matching `default` except for strings that may be absent or are required. Add a `help` block for the full reference. A single-character `short` adds an alias. Set `metavar` on a value option to change its display label.
+Each option needs a `type` and a short `description`. Provide a matching `default` except for strings that may be absent or are required. Add a `help` block for the full reference. Use a single letter or digit for `short`. Set `metavar` on a value option to change its display label.
 
 | Type        | Value                                                    | Additional fields                                                                              |
 | ----------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -140,18 +190,18 @@ Explicit input takes precedence over the environment, then the default. Use `env
 
 The handler receives `Context<O>`. Destructure the members you need.
 
-| Member                            | Behavior                                                                                                                                                                  |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `options`                         | Resolved [values](#values).                                                                                                                                               |
-| `path`                            | Canonical command segments, without the executable. Empty for a single command.                                                                                           |
-| `globals`                         | Resolved shared options, separate from local `options`.                                                                                                                   |
-| `explicit`                        | Keys supplied on the command line, excluding environment values.                                                                                                          |
-| `supplied`                        | A read-only set of keys supplied by arguments or the environment, including explicit false and zero.                                                                      |
-| `auto`                            | Whether to skip routine prompts. JSON and unavailable interactive input enable it. Commands with prompts also check `--auto`, `<PREFIX>_AUTO`, `CI` and `NONINTERACTIVE`. |
-| `debug(message)`                  | Write a scoped trace to stderr when enabled.                                                                                                                              |
-| `warn(message)`, `error(message)` | Write a labeled diagnostic to stderr and continue. Neither changes the exit status.                                                                                       |
-| `fail(message, code?)`            | Stop the handler and report one error. The default status is `1`.                                                                                                         |
-| `style`                           | Apply `action`, `target`, `success`, `warning` or `error` to human-readable output.                                                                                       |
+| Member                            | Behavior                                                                                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `options`                         | Resolved [values](#values).                                                                                                                                                            |
+| `path`                            | Canonical command segments, without the executable. Empty for a single command.                                                                                                        |
+| `globals`                         | Resolved shared options, separate from local `options`.                                                                                                                                |
+| `explicit`                        | Keys supplied on the command line, excluding environment values.                                                                                                                       |
+| `supplied`                        | A read-only set of keys supplied by arguments or the environment, including explicit false and zero.                                                                                   |
+| `auto`                            | Whether to skip routine prompts. JSON and unavailable interactive input enable it. Commands with prompts also check `--auto`, `<PREFIX>_AUTO`, `CI` and `NONINTERACTIVE`.              |
+| `debug(message)`                  | Write a scoped trace to stderr when enabled.                                                                                                                                           |
+| `warn(message)`, `error(message)` | Write a labeled diagnostic to stderr and continue. Neither changes the exit status.                                                                                                    |
+| `fail(message, code?)`            | Stop the handler and report one error. The default status is `1`.                                                                                                                      |
+| `style`                           | Use `action` for verbs, `target` for destinations and `success`, `warning` or `error` for status labels. Use `bold` for titles, `dim` for secondary details and `italic` for emphasis. |
 
 Debug selection checks `--debug`, the tool variable, `DEBUG` and finally `RUNNER_DEBUG=1`. Explicit off wins. Select a namespace with `--debug=merge` or a prefix with `DEBUG='tools:*'`. Exclude a match with `DEBUG='*,-merge'`.
 
@@ -198,11 +248,67 @@ The versioned JSON data returned by [createManifest](#createmanifest) includes r
 
 Combine a trusted [manifest](#commandmanifest) with `load(path)` to execute it. The loader receives canonical segments and returns the same function or module as a [lazy command](#lazycommand). Use a known set of imports. See the [cached launcher](../examples/codex-tools/cached.ts).
 
-## Configuration
+## `@tanaab/clikit/docs`
+
+Generate the same page from a command tree or a manifest. This example prints the manual for `tools status` without loading the handler.
+
+```ts
+import { createManifest, renderMarkdown } from '@tanaab/clikit/docs';
+
+const manifest = createManifest({
+  name: 'tools',
+  commands: {
+    status: { description: 'show the selected profile', options: {}, aliases: ['doctor'] },
+  },
+});
+
+process.stdout.write(renderMarkdown(manifest, ['status']));
+```
+
+### `renderMarkdown`
+
+`renderMarkdown(cli, path?)` returns an unwrapped Markdown string ending in a newline. It preserves authored Markdown and uses declared defaults. It never runs the handler. Use an array such as `['cache', 'sync']` to select one page. When `fullHelp` is present, it replaces that page.
+
+### `createManifest`
+
+`createManifest(cli)` accepts a [multi-command CLI](#multicli) or the same definitions with the handlers omitted, indexes aliases and returns a JSON-serializable snapshot without handler functions. Use `JSON.stringify` to write it at build time. This helper performs no file writes or discovery.
+
+## `@tanaab/clikit/config`
+
+Use a mapped flag to override a setting from the environment. This example prints `demo`. Change `argv` to `['status']` to print `team`.
+
+```ts
+import { run } from '@tanaab/clikit';
+import { buildCli, source } from '@tanaab/clikit/config';
+
+const cli = buildCli([
+  source.flags({ profile: 'app.profile' }),
+  source.env({ PROFILE: 'app.profile' }),
+  {
+    name: 'tools',
+    cache: false,
+    app: { profile: 'local' },
+    commands: {
+      status: {
+        description: 'show the selected profile',
+        options: {},
+        async run({ config }) {
+          return String((await config.app()).profile);
+        },
+      },
+    },
+  },
+]);
+
+process.exitCode = await run(cli, {
+  argv: ['status', '--profile', 'demo'],
+  env: { TOOLS_PROFILE: 'team' },
+});
+```
 
 ### `buildCli`
 
-Import `buildCli<T>(sources)` from `@tanaab/clikit/config`. Pass the result to [`run`](#run). The sources resolve once per invocation. List them from highest to lowest priority, ending with the named CLI definition. See [Load settings and command providers](commands.md#load-settings-and-command-providers).
+Pass the [result](#builtcli) of `buildCli<T>(sources)` to [`run`](#run). The sources resolve once per invocation. List them from highest to lowest priority, ending with the named CLI definition. See [Load settings and command providers](commands.md#load-settings-and-command-providers).
 
 ### `source`
 
@@ -232,22 +338,12 @@ Annotate a separate handler with `ConfigContext<typeof inputs, Settings>` to add
 
 ### `CommandProvider`
 
-Register a provider under `providers` and enable it in `commandSources`. Its `discover()` returns a command map. Its `load(path)` receives the canonical path and returns a handler or module. Check that the path is still supported and use trusted imports. Keep secrets out of descriptions, defaults and revision strings.
+Follow the [Cloud provider](../examples/codex-tools/sources.ts) to register a provider under `providers` and enable it in `commandSources`. Its `discover()` returns a command map. Its `load(path)` receives the canonical path and returns a handler or module. Check that the path is still supported and use trusted imports. Keep secrets out of descriptions, defaults and revision strings.
 
 Discovery metadata lives under `<configDir>/cache` by default. A cold run discovers immediately. After output, clikit checks each provider’s optional `revision()` string and rediscovers changed or unversioned providers. A failed refresh warns on stderr and keeps the prior catalog. Set `cache: false` to skip disk caching. Give different installations or workspaces distinct cache roots if their providers differ.
 
 ### `BuiltCli`
 
 For ordinary execution, pass this object directly to `run`. For a [custom manual](../examples/codex-tools/configured-manual.ts), await `prepare(runtime?)` to obtain `cli`, `config`, the remaining `argv` and `finish`. Render the prepared `cli` and await `finish()` in a `finally` block to refresh discovery.
-
-## Documentation
-
-### `renderMarkdown`
-
-Import `renderMarkdown(cli, path?)` from `@tanaab/clikit/docs`. It returns an unwrapped Markdown string ending in a newline. It preserves authored Markdown and uses declared defaults. It never runs the handler. Use an array such as `['cache', 'sync']` to select one page. When `fullHelp` is present, it replaces that page.
-
-### `createManifest`
-
-Import `createManifest(cli)` from `@tanaab/clikit/docs`. It accepts a [multi-command CLI](#multicli) or the same definitions with the handlers omitted, indexes aliases and returns a JSON-serializable snapshot without handler functions. Use `JSON.stringify` to write it at build time. This helper performs no file writes or discovery.
 
 <!-- /model-template-partial -->

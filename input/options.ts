@@ -1,5 +1,6 @@
 import type { Block } from '../command.js';
 
+/** define a flag, positional input or both, including its validation and fallback. */
 export type Option = {
   description: string;
   help?: Block;
@@ -23,7 +24,9 @@ export type Option = {
     }
 );
 
+/** map option names to definitions for a command or shared flags. */
 export type Options = Record<string, Option>;
+/** derive the types of resolved values from an option map. */
 export type Values<O extends Options> = {
   readonly [K in keyof O]: O[K] extends { type: 'string' }
     ? O[K] extends { required: true } | { default: string }

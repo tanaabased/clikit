@@ -38,7 +38,7 @@ Try the [Codex Tools pilot](examples/codex-tools/README.md) for nested commands,
 - [Quickstart](#quickstart)
 - [Write a command](docs/authoring.md)
 - [Build a multi-command CLI](docs/commands.md)
-- [API reference](docs/api.md)
+- [API reference](docs/api.md) · [Commands and output](docs/api.md#tanaabclikit) · [Manuals and manifests](docs/api.md#tanaabclikitdocs) · [Configuration](docs/api.md#tanaabclikitconfig)
 - [Merge in Bun, Bash and PowerShell](examples/merge/README.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](#security)

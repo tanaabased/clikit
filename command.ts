@@ -1,11 +1,14 @@
 import type { Options, Values } from './input/options.js';
 
+/** write help as Markdown or preserve exact spacing with `literal`. */
 export type Block = string | { readonly literal: string };
+/** keep preformatted text intact in terminal help and fence it in the manual. */
 export function literal(text: string) {
   return { literal: text } as const;
 }
 
 type Color = `#${string}` | 'green' | 'yellow' | 'red';
+/** override the colors used for actions, targets and diagnostics. */
 export interface Theme {
   primary: Color;
   secondary: Color;
@@ -27,6 +30,7 @@ type Example = {
   command: string;
 };
 
+/** read resolved input, style the result and report diagnostics from a handler. */
 export interface Context<O extends Options> {
   options: Values<O>;
   /** Canonical route, excluding the executable and any alias spellings. */
@@ -39,9 +43,13 @@ export interface Context<O extends Options> {
   warn(message: string): void;
   error(message: string): void;
   fail(message: string, code?: number): never;
-  style: Record<'action' | 'target' | 'success' | 'warning' | 'error', (text: string) => string>;
+  style: Record<
+    'bold' | 'dim' | 'italic' | 'action' | 'target' | 'success' | 'warning' | 'error',
+    (text: string) => string
+  >;
 }
 
+/** pair a single handler with its options, help and optional result formatter. */
 export interface Command<O extends Options, Result = string> {
   /** Internal identity only. The executable name comes from the CLI. */
   name?: string;
@@ -57,9 +65,10 @@ export interface Command<O extends Options, Result = string> {
   json?: boolean;
   auto?: boolean;
   run(context: Context<O>): Result | Promise<Result>;
-  format?(result: Result): string;
+  format?(result: Result, context: Context<O>): string;
 }
 
+/** run one command under the executable name without a subcommand. */
 export interface Cli<O extends Options, Result = string> {
   name: string;
   command: Command<O, Result>;
@@ -70,6 +79,7 @@ export interface Cli<O extends Options, Result = string> {
 }
 
 type Awaitable<T> = T | Promise<T>;
+/** replace process arguments, environment, streams or error handling for one invocation. */
 export interface Runtime {
   entrypoint?: string;
   interactive?: boolean;
@@ -85,10 +95,12 @@ export type HandlerSource<O extends Options, R> = Awaitable<
   Command<O, R>['run'] | Pick<Command<O, R>, 'run' | 'format'>
 >;
 
+/** defer loading a handler and its formatter until validation succeeds. */
 export type LazyCommand<O extends Options, R = string> = Omit<Command<O, R>, 'run' | 'format'> & {
   load(): HandlerSource<O, R>;
 };
 
+/** infer option and result types without running the command or loading its handler. */
 export function defineCommand<const O extends Options, R = string>(
   command: Command<O, R>,
 ): Command<O, R>;

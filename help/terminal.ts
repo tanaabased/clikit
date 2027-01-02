@@ -32,6 +32,7 @@ export function indent(text: string, spaces = 2) {
     .join('\n');
 }
 
+/** wrap Markdown for a terminal with optional ANSI styling. */
 export function renderTerminal(markdown: string, display: Display = {}) {
   const style = palette(display);
   const width = Math.max(12, display.width ?? 80);

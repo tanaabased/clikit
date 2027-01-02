@@ -84,8 +84,8 @@ export function run({ options, debug }: Context<typeof inputs>) {
   return { directory: basename(options.package), config: options.config };
 }
 
-export function format(result: ReturnType<typeof run>) {
-  return 'check ' + result.directory;
+export function format(result: ReturnType<typeof run>, { style }: Context<typeof inputs>) {
+  return style.action('check') + ' ' + style.target(result.directory);
 }
 ```
 

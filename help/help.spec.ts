@@ -7,6 +7,28 @@ import manual from '../examples/merge/full-help.md' with { type: 'text' };
 import { renderHelp, renderUsage, renderTerminal } from '../index.js';
 
 describe('help', () => {
+  it('should bold primary names, dim parenthesized aliases and align on visible width', () => {
+    const cli = {
+      name: 'tools',
+      commands: {
+        status: { description: 'show status', aliases: ['doctor', 'inspect'], options: {} },
+        list: { description: 'show items', options: {} },
+      },
+    };
+    for (const view of ['quick', 'full'] as const) {
+      const color = renderHelp(cli, view, { color: true });
+      assert.ok(
+        color.includes('\x1b[1mstatus\x1b[22m \x1b[2m(doctor)\x1b[22m \x1b[2m(inspect)\x1b[22m'),
+      );
+      assert.equal(plain(color), renderHelp(cli, view));
+    }
+    const lines = renderHelp(cli)
+      .split('\n')
+      .filter((line) => line.includes('show status') || line.includes('show items'));
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0]!.indexOf('show'), lines[1]!.indexOf('show'));
+    assert.ok(renderMarkdown(cli).includes('### `status` (`doctor`) (`inspect`)'));
+  });
   it('should show an argument without inventing a flag for it', () => {
     const cli = {
       name: 'read',
